@@ -363,6 +363,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         })
         
         let launchStartTime = CFAbsoluteTimeGetCurrent()
+        Logger.shared.log("MangoLaunch", "1 didFinishLaunching 开始")
         
         defaultNavigationBarImpl = { presentationData in
             return NavigationBarNode(presentationData: presentationData)
@@ -456,6 +457,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if MetalEngine.shared.pipelineCache.isFresh {
             prewarmLiquidGlassShapes([.crest], qos: .utility)
         }
+        Logger.shared.log("MangoLaunch", "2 窗口+Metal 初始化完成")
         
         if !UIDevice.current.isBatteryMonitoringEnabled {
             UIDevice.current.isBatteryMonitoringEnabled = true
@@ -1113,6 +1115,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         pushRegistry.delegate = self
 
         self.accountManagerState = extractAccountManagerState(records: accountManager._internalAccountRecordsSync())
+        Logger.shared.log("MangoLaunch", "3 accountManager 初始化完成")
         let _ = (accountManager.accountRecords()
         |> deliverOnMainQueue).start(next: { view in
             self.accountManagerState = extractAccountManagerState(records: view)
@@ -1131,6 +1134,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         |> deliverOnMainQueue
         |> mapToSignal { [self] accountManager, initialPresentationDataAndSettings -> Signal<(SharedApplicationContext, LoggingSettings), NoError> in
+            Logger.shared.log("MangoLaunch", "4 presentationData 已发出，构建 SharedContext")
             self.mainWindow?.hostView.containerView.backgroundColor =  initialPresentationDataAndSettings.presentationData.theme.chatList.backgroundColor
             
             let legacyBasePath = appGroupUrl.path
@@ -1778,6 +1782,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         })
                 
+        Logger.shared.log("MangoLaunch", "6 didFinishLaunching 结束 return true")
         return true
     }
     
@@ -1818,6 +1823,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
         self.mainWindow?.updateDeviceMetrics()
         self.window?.makeKeyAndVisible()
+        Logger.shared.log("MangoLaunch", "5 attach 完成 makeKeyAndVisible")
 
         for context in connectionOptions.urlContexts {
             let url = context.url

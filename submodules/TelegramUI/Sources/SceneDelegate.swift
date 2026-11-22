@@ -20,6 +20,7 @@ import UIKit
             return
         }
         self.isPrimaryScene = true
+        print("[MangoLaunch] 5a scene willConnectTo 准备 attach")
         appDelegate.attach(scene: windowScene, connectionOptions: connectionOptions)
         self.window = appDelegate.window
     }
