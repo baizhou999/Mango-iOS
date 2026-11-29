@@ -363,7 +363,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         })
         
         let launchStartTime = CFAbsoluteTimeGetCurrent()
-        Logger.shared.log("MangoLaunch", "1 didFinishLaunching 开始")
+        print("[MangoLaunch] 1 didFinishLaunching 开始")
         
         defaultNavigationBarImpl = { presentationData in
             return NavigationBarNode(presentationData: presentationData)
@@ -457,7 +457,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if MetalEngine.shared.pipelineCache.isFresh {
             prewarmLiquidGlassShapes([.crest], qos: .utility)
         }
-        Logger.shared.log("MangoLaunch", "2 窗口+Metal 初始化完成")
+        print("[MangoLaunch] 2 窗口+Metal 初始化完成")
         
         if !UIDevice.current.isBatteryMonitoringEnabled {
             UIDevice.current.isBatteryMonitoringEnabled = true
@@ -575,7 +575,16 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl: URL? = {
+            if let groupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
+                return groupUrl
+            }
+            if let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+                try? FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+                return appSupport
+            }
+            return nil
+        }()
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -1115,7 +1124,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         pushRegistry.delegate = self
 
         self.accountManagerState = extractAccountManagerState(records: accountManager._internalAccountRecordsSync())
-        Logger.shared.log("MangoLaunch", "3 accountManager 初始化完成")
+        print("[MangoLaunch] 3 accountManager 初始化完成")
         let _ = (accountManager.accountRecords()
         |> deliverOnMainQueue).start(next: { view in
             self.accountManagerState = extractAccountManagerState(records: view)
@@ -1134,7 +1143,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         |> deliverOnMainQueue
         |> mapToSignal { [self] accountManager, initialPresentationDataAndSettings -> Signal<(SharedApplicationContext, LoggingSettings), NoError> in
-            Logger.shared.log("MangoLaunch", "4 presentationData 已发出，构建 SharedContext")
+            print("[MangoLaunch] 4 presentationData 已发出，构建 SharedContext")
             self.mainWindow?.hostView.containerView.backgroundColor =  initialPresentationDataAndSettings.presentationData.theme.chatList.backgroundColor
             
             let legacyBasePath = appGroupUrl.path
@@ -1782,7 +1791,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
         })
                 
-        Logger.shared.log("MangoLaunch", "6 didFinishLaunching 结束 return true")
+        print("[MangoLaunch] 6 didFinishLaunching 结束 return true")
         return true
     }
     
@@ -1823,7 +1832,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
         self.mainWindow?.updateDeviceMetrics()
         self.window?.makeKeyAndVisible()
-        Logger.shared.log("MangoLaunch", "5 attach 完成 makeKeyAndVisible")
+        print("[MangoLaunch] 5 attach 完成 makeKeyAndVisible")
 
         for context in connectionOptions.urlContexts {
             let url = context.url
