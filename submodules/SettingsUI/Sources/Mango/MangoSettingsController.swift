@@ -256,160 +256,165 @@ private func mangoSettingsEntries(
             entries.append(entry)
         }
     }
-    func addHeader(_ id: Int32, _ s: MangoSettingsSection, _ text: String) {
-        entries.append(.header(id, s, text))
+    var nextStableId: Int32 = 0
+    func nextId() -> Int32 {
+        nextStableId += 1
+        return nextStableId
     }
-    func addSwitch(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>) {
-        add(.switchRow(id, s, title, value, keyPath))
+    func addHeader(_ s: MangoSettingsSection, _ text: String) {
+        entries.append(.header(nextId(), s, text))
     }
-    func addGatedSwitch(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>, _ action: MangoSettingsAction) {
-        add(.gatedSwitchRow(id, s, title, value, keyPath, action))
+    func addSwitch(_ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>) {
+        add(.switchRow(nextId(), s, title, value, keyPath))
     }
-    func addText(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ placeholder: String, _ field: MangoTextInputField) {
-        add(.textRow(id, s, title, placeholder, textValues[field] ?? "", field))
+    func addGatedSwitch(_ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>, _ action: MangoSettingsAction) {
+        add(.gatedSwitchRow(nextId(), s, title, value, keyPath, action))
     }
-    func addAction(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ action: MangoSettingsAction) {
-        add(.actionRow(id, s, title, action))
+    func addText(_ s: MangoSettingsSection, _ title: String, _ placeholder: String, _ field: MangoTextInputField) {
+        add(.textRow(nextId(), s, title, placeholder, textValues[field] ?? "", field))
     }
-    func addFooter(_ id: Int32, _ s: MangoSettingsSection, _ text: String) {
-        entries.append(.footer(id, s, text))
+    func addAction(_ s: MangoSettingsSection, _ title: String, _ action: MangoSettingsAction) {
+        add(.actionRow(nextId(), s, title, action))
+    }
+    func addFooter(_ s: MangoSettingsSection, _ text: String) {
+        entries.append(.footer(nextId(), s, text))
     }
 
     // 聊天行为
-    addHeader(1, .chat, "聊天行为")
-    addSwitch(2, .chat, "关键词提醒", settings.keywordAlertsEnabled, \.keywordAlertsEnabled)
+    addHeader(.chat, "聊天行为")
+    addSwitch(.chat, "关键词提醒", settings.keywordAlertsEnabled, \.keywordAlertsEnabled)
     if settings.keywordAlertsEnabled {
-        addText(3, .chat, "关键词列表", "关键词，用逗号分隔", .keywords)
-        addSwitch(4, .chat, "静音会话也提醒", settings.alertMutedChatsOnKeywordMatch, \.alertMutedChatsOnKeywordMatch)
+        addText(.chat, "关键词列表", "关键词，用逗号分隔", .keywords)
+        addSwitch(.chat, "静音会话也提醒", settings.alertMutedChatsOnKeywordMatch, \.alertMutedChatsOnKeywordMatch)
     }
-    addSwitch(5, .chat, "发送前确认", settings.sendConfirmationEnabled, \.sendConfirmationEnabled)
-    addSwitch(6, .chat, "防撤回", settings.antiRecallEnabled, \.antiRecallEnabled)
-    addSwitch(7, .chat, "禁用双击表情", settings.disableDoubleTapReactions, \.disableDoubleTapReactions)
-    addSwitch(8, .chat, "展开引用", settings.expandQuotes, \.expandQuotes)
-    addSwitch(9, .chat, "展开剧透", settings.revealSpoilers, \.revealSpoilers)
-    addSwitch(10, .chat, "关闭发送提示音", settings.disableSentSound, \.disableSentSound)
-    addSwitch(11, .chat, "关闭接收提示音", settings.disableReceivedSound, \.disableReceivedSound)
-    addSwitch(12, .chat, "默认静音发送", settings.silentSendDefault, \.silentSendDefault)
-    addSwitch(13, .chat, "语音发送前确认", settings.confirmVoice, \.confirmVoice)
-    addSwitch(14, .chat, "机器人命令确认", settings.confirmBotCommand, \.confirmBotCommand)
-    addSwitch(15, .chat, "隐藏反应列表", settings.hideReactionList, \.hideReactionList)
-    addSwitch(16, .chat, "隐藏反应通知", settings.hideReactionNotifications, \.hideReactionNotifications)
-    addSwitch(17, .chat, "发送后收起键盘", settings.collapseKeyboardAfterSend, \.collapseKeyboardAfterSend)
-    addSwitch(18, .chat, "折叠消息菜单", settings.collapseMessageMenu, \.collapseMessageMenu)
-    addFooter(19, .chat, "关键词提醒会在收到含关键词的消息时强提醒；防撤回后对方撤回的消息仍保留在本机。")
+    addSwitch(.chat, "发送前确认", settings.sendConfirmationEnabled, \.sendConfirmationEnabled)
+    addSwitch(.chat, "防撤回", settings.antiRecallEnabled, \.antiRecallEnabled)
+    addSwitch(.chat, "禁用双击表情", settings.disableDoubleTapReactions, \.disableDoubleTapReactions)
+    addSwitch(.chat, "展开引用", settings.expandQuotes, \.expandQuotes)
+    addSwitch(.chat, "展开剧透", settings.revealSpoilers, \.revealSpoilers)
+    addSwitch(.chat, "关闭发送提示音", settings.disableSentSound, \.disableSentSound)
+    addSwitch(.chat, "关闭接收提示音", settings.disableReceivedSound, \.disableReceivedSound)
+    addSwitch(.chat, "默认静音发送", settings.silentSendDefault, \.silentSendDefault)
+    addSwitch(.chat, "语音发送前确认", settings.confirmVoice, \.confirmVoice)
+    addSwitch(.chat, "机器人命令确认", settings.confirmBotCommand, \.confirmBotCommand)
+    addSwitch(.chat, "隐藏反应列表", settings.hideReactionList, \.hideReactionList)
+    addSwitch(.chat, "隐藏反应通知", settings.hideReactionNotifications, \.hideReactionNotifications)
+    addSwitch(.chat, "发送后收起键盘", settings.collapseKeyboardAfterSend, \.collapseKeyboardAfterSend)
+    addSwitch(.chat, "折叠消息菜单", settings.collapseMessageMenu, \.collapseMessageMenu)
+    addFooter(.chat, "关键词提醒会在收到含关键词的消息时强提醒；防撤回后对方撤回的消息仍保留在本机。")
 
     // 隐私
-    addHeader(20, .privacy, "隐私")
-    addSwitch(21, .privacy, "隐藏在线状态", settings.hideOnlineStatus, \.hideOnlineStatus)
-    addSwitch(22, .privacy, "隐藏输入状态", settings.hideTypingStatus, \.hideTypingStatus)
-    addSwitch(23, .privacy, "隐藏已读状态", settings.hideReadStatus, \.hideReadStatus)
-    addSwitch(24, .privacy, "强制破解转发", settings.forceForward, \.forceForward)
-    addSwitch(25, .privacy, "无限置顶", settings.unlimitedPin, \.unlimitedPin)
-    addSwitch(26, .privacy, "显示未读聊天", settings.unreadDialogsTab, \.unreadDialogsTab)
-    addSwitch(27, .privacy, "隐藏 Stories", settings.hideStories, \.hideStories)
-    addSwitch(28, .privacy, "隐藏我的 Stories", settings.hideMyStories, \.hideMyStories)
-    addFooter(29, .privacy, "隐私类功能仅影响本机显示，不会修改服务器状态。")
+    addHeader(.privacy, "隐私")
+    addSwitch(.privacy, "隐藏在线状态", settings.hideOnlineStatus, \.hideOnlineStatus)
+    addSwitch(.privacy, "隐藏输入状态", settings.hideTypingStatus, \.hideTypingStatus)
+    addSwitch(.privacy, "隐藏已读状态", settings.hideReadStatus, \.hideReadStatus)
+    addSwitch(.privacy, "强制破解转发", settings.forceForward, \.forceForward)
+    addSwitch(.privacy, "无限置顶", settings.unlimitedPin, \.unlimitedPin)
+    addSwitch(.privacy, "显示未读聊天", settings.unreadDialogsTab, \.unreadDialogsTab)
+    addSwitch(.privacy, "隐藏 Stories", settings.hideStories, \.hideStories)
+    addSwitch(.privacy, "隐藏我的 Stories", settings.hideMyStories, \.hideMyStories)
+    addFooter(.privacy, "隐私类功能仅影响本机显示，不会修改服务器状态。")
 
     // 关键词屏蔽
-    addHeader(30, .keywordFilter, "关键词屏蔽")
-    addSwitch(31, .keywordFilter, "启用关键词屏蔽", settings.keywordFilterEnabled, \.keywordFilterEnabled)
-    addSwitch(32, .keywordFilter, "云端违禁词更新", settings.keywordFilterRemoteUpdates, \.keywordFilterRemoteUpdates)
+    addHeader(.keywordFilter, "关键词屏蔽")
+    addSwitch(.keywordFilter, "启用关键词屏蔽", settings.keywordFilterEnabled, \.keywordFilterEnabled)
+    addSwitch(.keywordFilter, "云端违禁词更新", settings.keywordFilterRemoteUpdates, \.keywordFilterRemoteUpdates)
     if settings.keywordFilterEnabled {
-        addText(33, .keywordFilter, "违禁词", "违禁词，用逗号分隔", .keywordFilterKeywords)
-        addText(34, .keywordFilter, "白名单", "白名单关键词，用逗号分隔", .keywordFilterWhitelist)
+        addText(.keywordFilter, "违禁词", "违禁词，用逗号分隔", .keywordFilterKeywords)
+        addText(.keywordFilter, "白名单", "白名单关键词，用逗号分隔", .keywordFilterWhitelist)
     }
-    addFooter(35, .keywordFilter, "命中违禁词的消息会在本机隐藏；白名单命中则不屏蔽。")
+    addFooter(.keywordFilter, "命中违禁词的消息会在本机隐藏；白名单命中则不屏蔽。")
 
     // 自动回复
-    addHeader(36, .autoReply, "自动回复")
-    addSwitch(37, .autoReply, "启用自动回复", settings.autoReplyEnabled, \.autoReplyEnabled)
-    addSwitch(38, .autoReply, "任意消息都自动回复", settings.autoReplyAnyMessageEnabled, \.autoReplyAnyMessageEnabled)
+    addHeader(.autoReply, "自动回复")
+    addSwitch(.autoReply, "启用自动回复", settings.autoReplyEnabled, \.autoReplyEnabled)
+    addSwitch(.autoReply, "任意消息都自动回复", settings.autoReplyAnyMessageEnabled, \.autoReplyAnyMessageEnabled)
     if settings.autoReplyAnyMessageEnabled {
-        addText(39, .autoReply, "任意消息回复内容", "输入回复文字", .autoReplyAnyMessageText)
+        addText(.autoReply, "任意消息回复内容", "输入回复文字", .autoReplyAnyMessageText)
     }
-    addFooter(40, .autoReply, "自动回复仅对私聊生效。关键词回复规则的精细管理将在后续版本补充。")
+    addFooter(.autoReply, "自动回复仅对私聊生效。关键词回复规则的精细管理将在后续版本补充。")
 
     // 媒体
-    addHeader(41, .media, "媒体")
-    addSwitch(42, .media, "视频默认静音", settings.keepVideoMuted, \.keepVideoMuted)
-    addSwitch(43, .media, "隐藏贴纸时间", settings.hideStickerTime, \.hideStickerTime)
-    addText(44, .media, "下载速度", "留空为正常（1 倍）", .downloadSpeedBoost)
-    addText(45, .media, "上传速度", "留空为正常（1 倍）", .uploadSpeedBoost)
-    addText(46, .media, "自定义下载路径", "输入文件夹完整路径", .customDownloadPath)
-    addText(47, .media, "表情包显示大小", "百分比，默认 100", .stickerMessageSize)
-    addText(48, .media, "文字显示大小", "字号，留空为默认", .messageTextSize)
-    addSwitch(49, .media, "发送图片/视频默认最高质量", settings.defaultHighQualityMedia, \.defaultHighQualityMedia)
-    addSwitch(50, .media, "隐藏频道身份发送", settings.hideChannelSendAs, \.hideChannelSendAs)
-    addSwitch(51, .media, "自动清理缓存", settings.autoCleanupEnabled, \.autoCleanupEnabled)
+    addHeader(.media, "媒体")
+    addSwitch(.media, "视频默认静音", settings.keepVideoMuted, \.keepVideoMuted)
+    addSwitch(.media, "隐藏贴纸时间", settings.hideStickerTime, \.hideStickerTime)
+    addText(.media, "下载速度", "留空为正常（1 倍）", .downloadSpeedBoost)
+    addText(.media, "上传速度", "留空为正常（1 倍）", .uploadSpeedBoost)
+    addText(.media, "自定义下载路径", "输入文件夹完整路径", .customDownloadPath)
+    addText(.media, "表情包显示大小", "百分比，默认 100", .stickerMessageSize)
+    addText(.media, "文字显示大小", "字号，留空为默认", .messageTextSize)
+    addSwitch(.media, "发送图片/视频默认最高质量", settings.defaultHighQualityMedia, \.defaultHighQualityMedia)
+    addSwitch(.media, "隐藏频道身份发送", settings.hideChannelSendAs, \.hideChannelSendAs)
+    addSwitch(.media, "自动清理缓存", settings.autoCleanupEnabled, \.autoCleanupEnabled)
     if settings.autoCleanupEnabled {
-        addText(52, .media, "清理间隔天数", "默认 7 天", .autoCleanupIntervalDays)
+        addText(.media, "清理间隔天数", "默认 7 天", .autoCleanupIntervalDays)
     }
-    addAction(53, .media, "立即清理缓存", .clearCacheNow)
-    addFooter(54, .media, "自动清理在应用启动时检查并清除过期媒体缓存，不影响聊天记录。")
+    addAction(.media, "立即清理缓存", .clearCacheNow)
+    addFooter(.media, "自动清理在应用启动时检查并清除过期媒体缓存，不影响聊天记录。")
 
     // 自动化
-    addHeader(55, .automation, "自动化")
-    addSwitch(56, .automation, "自动已读", settings.autoRead, \.autoRead)
-    addGatedSwitch(57, .automation, "自动表情回应", settings.autoReactionEnabled, \.autoReactionEnabled, .confirmAutoReaction)
+    addHeader(.automation, "自动化")
+    addSwitch(.automation, "自动已读", settings.autoRead, \.autoRead)
+    addGatedSwitch(.automation, "自动表情回应", settings.autoReactionEnabled, \.autoReactionEnabled, .confirmAutoReaction)
     if settings.autoReactionEnabled && settings.autoReactionConfirmed {
-        addSwitch(58, .automation, "频道内自动回应", settings.autoReactionChannels, \.autoReactionChannels)
-        addSwitch(59, .automation, "群组内自动回应", settings.autoReactionGroups, \.autoReactionGroups)
-        addSwitch(60, .automation, "私聊内自动回应", settings.autoReactionPrivate, \.autoReactionPrivate)
-        addText(61, .automation, "回应表情", "默认 👍", .autoReactionEmoji)
+        addSwitch(.automation, "频道内自动回应", settings.autoReactionChannels, \.autoReactionChannels)
+        addSwitch(.automation, "群组内自动回应", settings.autoReactionGroups, \.autoReactionGroups)
+        addSwitch(.automation, "私聊内自动回应", settings.autoReactionPrivate, \.autoReactionPrivate)
+        addText(.automation, "回应表情", "默认 👍", .autoReactionEmoji)
     }
-    addSwitch(62, .automation, "自动翻译消息", settings.autoTranslateMessages, \.autoTranslateMessages)
-    addSwitch(63, .automation, "出站消息自动翻译", settings.outgoingTranslationEnabled, \.outgoingTranslationEnabled)
-    addFooter(64, .automation, "自动表情回应默认关闭，开启需二次确认；带链接的消息只翻译链接之间的文本。")
+    addSwitch(.automation, "自动翻译消息", settings.autoTranslateMessages, \.autoTranslateMessages)
+    addSwitch(.automation, "出站消息自动翻译", settings.outgoingTranslationEnabled, \.outgoingTranslationEnabled)
+    addFooter(.automation, "自动表情回应默认关闭，开启需二次确认；带链接的消息只翻译链接之间的文本。")
 
     // 视觉
-    addHeader(100, .visual, "媒体与显示")
-    addSwitch(101, .visual, "显示在线圆点", settings.showOnlineBadge, \.showOnlineBadge)
-    addSwitch(102, .visual, "禁用点按切换图片/头像", settings.disableTapMediaSwitch, \.disableTapMediaSwitch)
-    addFooter(103, .visual, "在线圆点显示在群聊发送者头像右下角，使用当前账号可见的在线状态，过期自动隐藏。iOS 图片查看器与头像浏览默认滑动翻页；该开关用于关闭点按切换入口。")
+    addHeader(.visual, "媒体与显示")
+    addSwitch(.visual, "显示在线圆点", settings.showOnlineBadge, \.showOnlineBadge)
+    addSwitch(.visual, "禁用点按切换图片/头像", settings.disableTapMediaSwitch, \.disableTapMediaSwitch)
+    addFooter(.visual, "在线圆点显示在群聊发送者头像右下角，使用当前账号可见的在线状态，过期自动隐藏。iOS 图片查看器与头像浏览默认滑动翻页；该开关用于关闭点按切换入口。")
 
     // 外观
-    addHeader(62, .appearance, "外观")
-    addSwitch(63, .appearance, "隐藏代理图标", settings.hideProxyIcon, \.hideProxyIcon)
-    addSwitch(64, .appearance, "禁用下拉搜索", settings.disablePullDownSearch, \.disablePullDownSearch)
-    addText(65, .appearance, "输入栏文字", "输入要显示的提示文字", .inputBarText)
-    addText(66, .appearance, "会话页标题", "输入左上角显示的文字", .dialogsTitleText)
-    addText(67, .appearance, "软件名称", "输入新的软件名称", .appIdentityName)
-    addSwitch(68, .appearance, "本地会员状态", settings.localPremiumStatus, \.localPremiumStatus)
-    addText(69, .appearance, "状态表情", "输入状态表情", .localPremiumEmoji)
-    addText(70, .appearance, "自定义星星数量", "留空显示真实数量", .customStarBalance)
-    addFooter(71, .appearance, "外观类修改仅在本机显示。")
+    addHeader(.appearance, "外观")
+    addSwitch(.appearance, "隐藏代理图标", settings.hideProxyIcon, \.hideProxyIcon)
+    addSwitch(.appearance, "禁用下拉搜索", settings.disablePullDownSearch, \.disablePullDownSearch)
+    addText(.appearance, "输入栏文字", "输入要显示的提示文字", .inputBarText)
+    addText(.appearance, "会话页标题", "输入左上角显示的文字", .dialogsTitleText)
+    addText(.appearance, "软件名称", "输入新的软件名称", .appIdentityName)
+    addSwitch(.appearance, "本地会员状态", settings.localPremiumStatus, \.localPremiumStatus)
+    addText(.appearance, "状态表情", "输入状态表情", .localPremiumEmoji)
+    addText(.appearance, "自定义星星数量", "留空显示真实数量", .customStarBalance)
+    addFooter(.appearance, "外观类修改仅在本机显示。")
 
     // 工具
-    addHeader(72, .tools, "工具")
-    addText(73, .tools, "代理订阅链接", "输入 https://example.com/proxy.txt", .proxySubscriptionSource)
-    addSwitch(74, .tools, "展开全部账号", settings.accountsExpand, \.accountsExpand)
-    addSwitch(75, .tools, "跨账号收件箱", settings.crossAccountInbox, \.crossAccountInbox)
-    addFooter(76, .tools, "代理订阅源支持定时拉取远程代理列表。")
+    addHeader(.tools, "工具")
+    addText(.tools, "代理订阅链接", "输入 https://example.com/proxy.txt", .proxySubscriptionSource)
+    addSwitch(.tools, "展开全部账号", settings.accountsExpand, \.accountsExpand)
+    addSwitch(.tools, "跨账号收件箱", settings.crossAccountInbox, \.crossAccountInbox)
+    addFooter(.tools, "代理订阅源支持定时拉取远程代理列表。")
 
     // 内置远程配置
-    addHeader(110, .remote, "远程配置")
-    addSwitch(111, .remote, "启用内置远程配置", settings.remoteConfigEnabled, \.remoteConfigEnabled)
-    addAction(112, .remote, "立即刷新远程配置", .refreshRemoteConfig)
-    addAction(113, .remote, "查看各链接同步状态", .showRemoteConfigStatus)
-    addAction(114, .remote, "查看公告", .showAnnouncement)
-    addAction(115, .remote, "查看代理列表", .showProxyList)
-    addFooter(116, .remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。")
+    addHeader(.remote, "远程配置")
+    addSwitch(.remote, "启用内置远程配置", settings.remoteConfigEnabled, \.remoteConfigEnabled)
+    addAction(.remote, "立即刷新远程配置", .refreshRemoteConfig)
+    addAction(.remote, "查看各链接同步状态", .showRemoteConfigStatus)
+    addAction(.remote, "查看公告", .showAnnouncement)
+    addAction(.remote, "查看代理列表", .showProxyList)
+    addFooter(.remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。")
 
     // 独立模块
-    addHeader(77, .modules, "独立模块")
-    addSwitch(78, .modules, "诈骗用户警告", settings.scamUserWarningEnabled, \.scamUserWarningEnabled)
-    addSwitch(79, .modules, "大文件保护", settings.largeFileGuardEnabled, \.largeFileGuardEnabled)
-    addSwitch(80, .modules, "通知规则", settings.notificationRulesEnabled, \.notificationRulesEnabled)
-    addSwitch(81, .modules, "性能监控", settings.performanceMonitorEnabled, \.performanceMonitorEnabled)
-    addSwitch(82, .modules, "设置同步", settings.settingsSyncEnabled, \.settingsSyncEnabled)
-    addSwitch(83, .modules, "定时提醒", settings.messageReminderEnabled, \.messageReminderEnabled)
-    addSwitch(84, .modules, "置顶搜索频道", settings.pinnedSearchChannelsEnabled, \.pinnedSearchChannelsEnabled)
-    addSwitch(85, .modules, "自动加入频道", settings.autoJoinChannelsEnabled, \.autoJoinChannelsEnabled)
-    addFooter(86, .modules, "独立模块功能逐步接入中。")
+    addHeader(.modules, "独立模块")
+    addSwitch(.modules, "诈骗用户警告", settings.scamUserWarningEnabled, \.scamUserWarningEnabled)
+    addSwitch(.modules, "大文件保护", settings.largeFileGuardEnabled, \.largeFileGuardEnabled)
+    addSwitch(.modules, "通知规则", settings.notificationRulesEnabled, \.notificationRulesEnabled)
+    addSwitch(.modules, "性能监控", settings.performanceMonitorEnabled, \.performanceMonitorEnabled)
+    addSwitch(.modules, "设置同步", settings.settingsSyncEnabled, \.settingsSyncEnabled)
+    addSwitch(.modules, "定时提醒", settings.messageReminderEnabled, \.messageReminderEnabled)
+    addSwitch(.modules, "置顶搜索频道", settings.pinnedSearchChannelsEnabled, \.pinnedSearchChannelsEnabled)
+    addSwitch(.modules, "自动加入频道", settings.autoJoinChannelsEnabled, \.autoJoinChannelsEnabled)
+    addFooter(.modules, "独立模块功能逐步接入中。")
 
     // 关于
-    addHeader(87, .about, "关于")
-    entries.append(.footer(88, .about, "芒果客户端 iOS 版 · 基于 Telegram 源码\n功能与 Android 芒果客户端对齐"))
+    addHeader(.about, "关于")
+    addFooter(.about, "芒果客户端 iOS 版 · 基于 Telegram 源码\n功能与 Android 芒果客户端对齐")
 
     return entries
 }

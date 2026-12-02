@@ -29,6 +29,7 @@ swift_library(
         "//submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode",
         "//submodules/AvatarNode",
         "//submodules/TelegramUniversalVideoContent",
+        "//submodules/MangoSettings:MangoSettings",
         "//submodules/MediaPlayer:UniversalMediaPlayer",
         "//submodules/GalleryUI",
         "//submodules/Components/HierarchyTrackingLayer",
