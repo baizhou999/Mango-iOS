@@ -1173,6 +1173,8 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
             self.hierarchyTrackingLayer?.removeFromSuperlayer()
             self.hierarchyTrackingLayer = nil
         }
+
+        self.updateOnlineBadgeSubscription(peer: enginePeer)
     }
     
     public func updateStoryStats(storyStats: EnginePeerStoryStats?, theme: PresentationTheme, force: Bool) {
@@ -1247,7 +1249,7 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         let rawPeer = peer._asPeer()
         var isBot = false
         if let user = rawPeer as? TelegramUser {
-            isBot = user.isBot
+            isBot = user.botInfo != nil
         }
         guard MangoVisualPreferences.showOnlineBadge, peerId.namespace == Namespaces.Peer.CloudUser, !isBot, !rawPeer.isDeleted, peerId != self.context.account.peerId else {
             self.onlineBadgeDisposable.set(nil)
