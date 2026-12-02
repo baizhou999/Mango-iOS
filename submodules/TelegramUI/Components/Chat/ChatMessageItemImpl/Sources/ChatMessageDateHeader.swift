@@ -1262,7 +1262,7 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
                 return
             }
             var isOnline = false
-            if case let .present(until) = presence?.status, until > Int32(Date().timeIntervalSince1970) {
+            if let status = presence?.status, case let .present(until) = status, until > Int32(Date().timeIntervalSince1970) {
                 isOnline = true
             }
             strongSelf.setOnlineBadgeVisible(isOnline)
