@@ -283,6 +283,7 @@ final class AuthorizedApplicationContext {
         }))
         
         MangoAutoCleanup.runIfNeeded(context: context)
+        MangoRemoteBootstrap.shared.start(context: context, mainWindow: mainWindow)
 
         self.inAppNotificationSettingsDisposable.set(((context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])) |> deliverOnMainQueue).start(next: { [weak self] sharedData in
             if let strongSelf = self {
@@ -358,25 +359,47 @@ final class AuthorizedApplicationContext {
                     }
                 }
 
+                // 自动表情回应（v5.1.0，默认关闭，需二次确认后生效）
+                if MangoAutoReaction.isEnabled {
+                    for message in messages {
+                        if message.id.id == 0 || message.id.peerId == context.account.peerId {
+                            continue
+                        }
+                        let isOutgoing = !message.flags.contains(.Incoming)
+                        guard MangoAutoReaction.matchesDirection(isOutgoing: isOutgoing) else {
+                            continue
+                        }
+                        if message.media.contains(where: { $0 is TelegramMediaAction }) {
+                            continue
+                        }
+                        let scope: MangoAutoReactionChatScope
+                        switch message.id.peerId.namespace {
+                        case Namespaces.Peer.CloudUser:
+                            scope = .privateChat
+                        case Namespaces.Peer.CloudGroup:
+                            scope = .group
+                        case Namespaces.Peer.CloudChannel:
+                            scope = .channel
+                        default:
+                            continue
+                        }
+                        guard MangoAutoReaction.isScopeEnabled(scope) else {
+                            continue
+                        }
+                        if Int32(Date().timeIntervalSince1970) - message.timestamp > 10 * 60 {
+                            continue
+                        }
+                        let key = "\(message.id.peerId.toInt64())_\(message.id.id)_\(isOutgoing)"
+                        guard MangoAutoReaction.markProcessed(owner: context.account.peerId.toInt64(), key: key) else {
+                            continue
+                        }
+                        context.engine.messages.setMessageReactions(ids: [message.id], reactions: [.builtin(MangoAutoReaction.emoji)])
+                    }
+                }
+
                 // 自动已读：收到消息自动标记已读
                 if MangoAutoRead.isEnabled, firstMessage.flags.contains(.Incoming), firstMessage.id.peerId != context.account.peerId {
                     let _ = context.engine.messages.applyMaxReadIndexInteractively(index: firstMessage.index).start()
-
-                    // 自动已读后随机回复
-                    if MangoAutoRead.randomReplyEnabled {
-                        let isGroup = firstMessage.id.peerId.namespace == Namespaces.Peer.CloudGroup || firstMessage.id.peerId.namespace == Namespaces.Peer.CloudChannel
-                        if !MangoSettingsStore.shared.autoReadReplyGroups || isGroup {
-                            let replies = ["嗯嗯", "好的", "收到", "知道了", "哈哈"]
-                            if let replyText = replies.randomElement() {
-                                let _ = context.engine.messages.enqueueOutgoingMessage(
-                                    to: firstMessage.id.peerId,
-                                    replyTo: nil,
-                                    threadId: firstMessage.threadId,
-                                    content: .text(replyText, [])
-                                ).start()
-                            }
-                        }
-                    }
                 }
 
                 if UIApplication.shared.applicationState == .active {
@@ -407,7 +430,19 @@ final class AuthorizedApplicationContext {
                         return MangoKeywordMatcher.firstMatch(in: firstMessage.text, keywords: mangoSettings.keywords) != nil
                     }()
 
-                    if !notify && !mangoKeywordHit {
+                    // 内置反诈词库 / 骗子标记命中
+                    let mangoScamReason: String? = {
+                        guard MangoScamWarning.isEnabled else {
+                            return nil
+                        }
+                        let senderId = firstMessage.author?.id ?? firstMessage.id.peerId
+                        return MangoScamWarning.warningReason(text: firstMessage.text, senderId: senderId.toInt64())
+                    }()
+
+                    // 内置广告链接屏蔽词命中（静音处理）
+                    let mangoAdHit = MangoAdBlock.shouldHideText(firstMessage.text)
+
+                    if !notify && !mangoKeywordHit && mangoScamReason == nil {
                         chatIsVisible = true
                     }
                     
@@ -446,7 +481,7 @@ final class AuthorizedApplicationContext {
                                     return false
                                 }
                             })
-                            if !isMuted || mangoKeywordHit {
+                            if (!isMuted || mangoKeywordHit || mangoScamReason != nil) && !mangoAdHit {
                                 if firstMessage.id.peerId == context.account.peerId, !firstMessage.flags.contains(.WasScheduled) {
                                 } else {
                                     if inAppNotificationSettings.playSounds, !MangoSettingsStore.shared.disableReceivedSound {
@@ -456,6 +491,11 @@ final class AuthorizedApplicationContext {
                                         serviceSoundManager.playVibrationSound()
                                     }
                                 }
+                            }
+                            if let mangoScamReason, firstMessage.id.peerId != context.account.peerId {
+                                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                                let controller = textAlertController(context: context, title: "安全提醒", text: mangoScamReason, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
+                                strongSelf.mainWindow.present(controller, on: .update)
                             }
                             if let forwardInfo = firstMessage.forwardInfo, forwardInfo.flags.contains(.isImported) {
                                 return
@@ -1087,5 +1127,46 @@ final class AuthorizedApplicationContext {
         } else {
             self.lockedCoveringView.updateSnapshot(nil)
         }
+    }
+}
+
+// MARK: - 内置远程配置启动引导（启动拉取 + 定时刷新 + 公告提示）
+
+private final class MangoRemoteBootstrap {
+    static let shared = MangoRemoteBootstrap()
+
+    private var timer: Timer?
+    private var context: AccountContext?
+    private var mainWindow: Window1?
+
+    private init() {
+    }
+
+    func start(context: AccountContext, mainWindow: Window1) {
+        self.context = context
+        self.mainWindow = mainWindow
+        self.performCheck()
+        if self.timer == nil {
+            self.timer = Timer.scheduledTimer(withTimeInterval: MangoRemoteConfig.checkInterval, repeats: true, block: { [weak self] _ in
+                self?.performCheck()
+            })
+        }
+    }
+
+    private func performCheck() {
+        MangoRemoteConfig.refreshIfNeeded(force: false, completion: { [weak self] _ in
+            self?.presentPendingAnnouncement()
+        })
+    }
+
+    private func presentPendingAnnouncement() {
+        guard let context = self.context, let mainWindow = self.mainWindow, let announcement = MangoRemoteConfig.pendingAnnouncement else {
+            return
+        }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        let controller = textAlertController(context: context, title: "公告", text: announcement, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {
+            MangoRemoteConfig.markAnnouncementShown(announcement)
+        })])
+        mainWindow.present(controller, on: .update)
     }
 }

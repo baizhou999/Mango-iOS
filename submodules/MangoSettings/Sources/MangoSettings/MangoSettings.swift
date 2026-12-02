@@ -64,8 +64,15 @@ public struct MangoSettingsState: Equatable {
 
     // 自动化类
     public var autoRead: Bool
-    public var autoReadRandomReply: Bool
-    public var autoReadReplyGroups: Bool
+
+    // 自动表情回应（对齐 Android v5.1.0）
+    public var autoReactionEnabled: Bool
+    public var autoReactionConfirmed: Bool
+    public var autoReactionChannels: Bool
+    public var autoReactionGroups: Bool
+    public var autoReactionPrivate: Bool
+    public var autoReactionEmoji: String
+    public var autoReactionTarget: Int
 
     // 外观类
     public var disablePullDownSearch: Bool
@@ -95,6 +102,13 @@ public struct MangoSettingsState: Equatable {
     // 工具类
     public var proxySubscriptionSource: String
     public var firstLaunchProxyGuideShown: Bool
+
+    // 视觉偏好（对齐 Android v5.1.0）
+    public var showOnlineBadge: Bool
+    public var disableTapMediaSwitch: Bool
+
+    // 内置远程配置（7 个远程链接，启动/定时拉取 + 本地缓存）
+    public var remoteConfigEnabled: Bool
 
     // 独立模块
     public var scamUserWarningEnabled: Bool
@@ -154,8 +168,13 @@ public struct MangoSettingsState: Equatable {
         hideChannelSendAs = false
 
         autoRead = false
-        autoReadRandomReply = false
-        autoReadReplyGroups = false
+        autoReactionEnabled = false
+        autoReactionConfirmed = false
+        autoReactionChannels = true
+        autoReactionGroups = false
+        autoReactionPrivate = false
+        autoReactionEmoji = "👍"
+        autoReactionTarget = 0
 
         disablePullDownSearch = false
         inputBarText = ""
@@ -181,6 +200,10 @@ public struct MangoSettingsState: Equatable {
 
         proxySubscriptionSource = ""
         firstLaunchProxyGuideShown = false
+
+        showOnlineBadge = true
+        disableTapMediaSwitch = false
+        remoteConfigEnabled = true
 
         scamUserWarningEnabled = false
         largeFileGuardEnabled = false
@@ -209,7 +232,8 @@ extension MangoSettingsState: Codable {
         case keepVideoMuted, hideStickerTime, downloadSpeedBoost, uploadSpeedBoost
         case customDownloadPath, stickerMessageSize, messageTextSize
         case defaultHighQualityMedia, hideChannelSendAs
-        case autoRead, autoReadRandomReply, autoReadReplyGroups
+        case autoRead, autoReactionEnabled, autoReactionConfirmed, autoReactionChannels
+        case autoReactionGroups, autoReactionPrivate, autoReactionEmoji, autoReactionTarget
         case disablePullDownSearch, inputBarText, dialogsTitleText
         case appIdentityName, appIdentityIcon, builtinThemeId
         case crossAccountInbox, accountsExpand
@@ -217,6 +241,7 @@ extension MangoSettingsState: Codable {
         case autoReplyEnabled, autoReplyAnyMessageEnabled, autoReplyAnyMessageText, autoReplyRules
         case localPremiumStatus, localPremiumEmoji, customStarBalance
         case proxySubscriptionSource, firstLaunchProxyGuideShown
+        case showOnlineBadge, disableTapMediaSwitch, remoteConfigEnabled
         case scamUserWarningEnabled, largeFileGuardEnabled, notificationRulesEnabled
         case performanceMonitorEnabled, settingsSyncEnabled, pinnedSearchChannelsEnabled
         case autoJoinChannelsEnabled, autoTranslateMessages, outgoingTranslationEnabled, messageReminderEnabled
@@ -266,8 +291,13 @@ extension MangoSettingsState: Codable {
         defaultHighQualityMedia = try c.decodeIfPresent(Bool.self, forKey: .defaultHighQualityMedia) ?? d.defaultHighQualityMedia
         hideChannelSendAs = try c.decodeIfPresent(Bool.self, forKey: .hideChannelSendAs) ?? d.hideChannelSendAs
         autoRead = try c.decodeIfPresent(Bool.self, forKey: .autoRead) ?? d.autoRead
-        autoReadRandomReply = try c.decodeIfPresent(Bool.self, forKey: .autoReadRandomReply) ?? d.autoReadRandomReply
-        autoReadReplyGroups = try c.decodeIfPresent(Bool.self, forKey: .autoReadReplyGroups) ?? d.autoReadReplyGroups
+        autoReactionEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoReactionEnabled) ?? d.autoReactionEnabled
+        autoReactionConfirmed = try c.decodeIfPresent(Bool.self, forKey: .autoReactionConfirmed) ?? d.autoReactionConfirmed
+        autoReactionChannels = try c.decodeIfPresent(Bool.self, forKey: .autoReactionChannels) ?? d.autoReactionChannels
+        autoReactionGroups = try c.decodeIfPresent(Bool.self, forKey: .autoReactionGroups) ?? d.autoReactionGroups
+        autoReactionPrivate = try c.decodeIfPresent(Bool.self, forKey: .autoReactionPrivate) ?? d.autoReactionPrivate
+        autoReactionEmoji = try c.decodeIfPresent(String.self, forKey: .autoReactionEmoji) ?? d.autoReactionEmoji
+        autoReactionTarget = try c.decodeIfPresent(Int.self, forKey: .autoReactionTarget) ?? d.autoReactionTarget
         disablePullDownSearch = try c.decodeIfPresent(Bool.self, forKey: .disablePullDownSearch) ?? d.disablePullDownSearch
         inputBarText = try c.decodeIfPresent(String.self, forKey: .inputBarText) ?? d.inputBarText
         dialogsTitleText = try c.decodeIfPresent(String.self, forKey: .dialogsTitleText) ?? d.dialogsTitleText
@@ -289,6 +319,9 @@ extension MangoSettingsState: Codable {
         customStarBalance = try c.decodeIfPresent(Int.self, forKey: .customStarBalance) ?? d.customStarBalance
         proxySubscriptionSource = try c.decodeIfPresent(String.self, forKey: .proxySubscriptionSource) ?? d.proxySubscriptionSource
         firstLaunchProxyGuideShown = try c.decodeIfPresent(Bool.self, forKey: .firstLaunchProxyGuideShown) ?? d.firstLaunchProxyGuideShown
+        showOnlineBadge = try c.decodeIfPresent(Bool.self, forKey: .showOnlineBadge) ?? d.showOnlineBadge
+        disableTapMediaSwitch = try c.decodeIfPresent(Bool.self, forKey: .disableTapMediaSwitch) ?? d.disableTapMediaSwitch
+        remoteConfigEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteConfigEnabled) ?? d.remoteConfigEnabled
         scamUserWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .scamUserWarningEnabled) ?? d.scamUserWarningEnabled
         largeFileGuardEnabled = try c.decodeIfPresent(Bool.self, forKey: .largeFileGuardEnabled) ?? d.largeFileGuardEnabled
         notificationRulesEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationRulesEnabled) ?? d.notificationRulesEnabled
@@ -433,6 +466,23 @@ public enum MangoAdBlock {
         }
         return true
     }
+
+    /// 内置「广告链接屏蔽词」命中且不属于「频道留链接白名单」时隐藏该条内容
+    public static func shouldHideText(_ text: String) -> Bool {
+        let settings = MangoSettingsStore.shared
+        guard settings.adBlockEnabled else {
+            return false
+        }
+        guard MangoRemoteConfig.firstMatchedAdKeyword(in: text) != nil else {
+            return false
+        }
+        for channel in MangoRemoteConfig.whitelistChannels {
+            if text.lowercased().contains("t.me/" + channel) || text.lowercased().contains("@" + channel) {
+                return false
+            }
+        }
+        return true
+    }
 }
 
 // MARK: - 代理图标
@@ -471,7 +521,6 @@ public enum MangoPrivacyStatus {
 
 public enum MangoAutoRead {
     public static var isEnabled: Bool { return MangoSettingsStore.shared.autoRead }
-    public static var randomReplyEnabled: Bool { return MangoSettingsStore.shared.autoReadRandomReply }
 }
 
 // MARK: - 自动翻译
@@ -484,6 +533,20 @@ public enum MangoAutoTranslate {
 
 public enum MangoScamWarning {
     public static var isEnabled: Bool { return MangoSettingsStore.shared.scamUserWarningEnabled }
+
+    /// 命中内置「骗子标记」ID 或「反诈词库」时返回提示原因
+    public static func warningReason(text: String, senderId: Int64) -> String? {
+        guard isEnabled else {
+            return nil
+        }
+        if senderId != 0 && MangoRemoteConfig.isScamUser(id: senderId) {
+            return "该用户在内置骗子标记名单中"
+        }
+        if let keyword = MangoRemoteConfig.firstMatchedScamKeyword(in: text) {
+            return "消息命中反诈关键词「\(keyword)」"
+        }
+        return nil
+    }
 }
 
 // MARK: - 大文件保护
@@ -507,4 +570,81 @@ public enum MangoLargeFileGuard {
     public static func bypassNextSend() {
         bypassOnce = true
     }
+}
+
+// MARK: - 自动表情回应（对齐 Android Mango v5.1.0）
+
+public enum MangoAutoReactionChatScope {
+    case privateChat
+    case group
+    case channel
+}
+
+public enum MangoAutoReaction {
+    public enum Target: Int {
+        case incoming = 0
+        case outgoing = 1
+        case both = 2
+    }
+
+    private static var processedOwner: Int64 = 0
+    private static var processedKeys: [String] = []
+
+    /// 总开关必须先经过二次确认才生效（与安卓一致）
+    public static var isEnabled: Bool {
+        let settings = MangoSettingsStore.shared
+        return settings.autoReactionEnabled && settings.autoReactionConfirmed
+    }
+
+    public static var emoji: String {
+        let value = MangoSettingsStore.shared.autoReactionEmoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? "👍" : value
+    }
+
+    public static func isScopeEnabled(_ scope: MangoAutoReactionChatScope) -> Bool {
+        let settings = MangoSettingsStore.shared
+        switch scope {
+        case .privateChat:
+            return settings.autoReactionPrivate
+        case .group:
+            return settings.autoReactionGroups
+        case .channel:
+            return settings.autoReactionChannels
+        }
+    }
+
+    public static func matchesDirection(isOutgoing: Bool) -> Bool {
+        let target = Target(rawValue: MangoSettingsStore.shared.autoReactionTarget) ?? .incoming
+        switch target {
+        case .incoming:
+            return !isOutgoing
+        case .outgoing:
+            return isOutgoing
+        case .both:
+            return true
+        }
+    }
+
+    /// 返回 true 表示首次处理；同一账号下最多保留 600 条记录
+    public static func markProcessed(owner: Int64, key: String) -> Bool {
+        if processedOwner != owner {
+            processedOwner = owner
+            processedKeys.removeAll()
+        }
+        if processedKeys.contains(key) {
+            return false
+        }
+        processedKeys.insert(key, at: 0)
+        if processedKeys.count > 600 {
+            processedKeys.removeLast(processedKeys.count - 600)
+        }
+        return true
+    }
+}
+
+// MARK: - 视觉偏好（对齐 Android Mango v5.1.0）
+
+public enum MangoVisualPreferences {
+    public static var showOnlineBadge: Bool { return MangoSettingsStore.shared.showOnlineBadge }
+    public static var disableTapMediaSwitch: Bool { return MangoSettingsStore.shared.disableTapMediaSwitch }
 }

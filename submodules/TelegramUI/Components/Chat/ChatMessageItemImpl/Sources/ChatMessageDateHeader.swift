@@ -19,6 +19,7 @@ import AvatarNode
 import ComponentFlow
 import EmojiStatusComponent
 import AppBundle
+import MangoSettings
 
 private let timezoneOffset: Int32 = {
     let nowTimestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
@@ -974,6 +975,8 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     private let containerNode: ContextControllerSourceNode
     public let avatarNode: AvatarNode
     private var avatarVideoNode: AvatarVideoNode?
+    private let onlineBadgeNode = ASDisplayNode()
+    private var onlineBadgeDisposable = MetaDisposable()
         
     private var cachedDataDisposable = MetaDisposable()
     private var hierarchyTrackingLayer: HierarchyTrackingLayer?
@@ -1021,6 +1024,10 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         self.addSubnode(self.containerNode)
         self.containerNode.addSubnode(self.avatarNode)
 
+        self.onlineBadgeNode.backgroundColor = UIColor(red: 0.0, green: 0.78, blue: 0.34, alpha: 1.0)
+        self.onlineBadgeNode.isHidden = true
+        self.containerNode.addSubnode(self.onlineBadgeNode)
+
         if let peer = peer {
             self.setPeer(context: context, theme: presentationData.theme.theme, synchronousLoad: synchronousLoad, peer: peer, authorOfMessage: messageReference, emptyColor: .black)
         }
@@ -1045,6 +1052,7 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     
     deinit {
         self.cachedDataDisposable.dispose()
+        self.onlineBadgeDisposable.dispose()
     }
 
     public func setCustomLetters(context: AccountContext, theme: PresentationTheme, synchronousLoad: Bool, letters: [String], emptyColor: UIColor) {
@@ -1227,6 +1235,43 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
             self.presentationData = presentationData
             self.setNeedsLayout()
         }
+        if let peer = self.peer {
+            self.updateOnlineBadgeSubscription(peer: peer)
+        }
+    }
+
+    // MARK: - 在线圆点（对齐 Android Mango v5.1.0）
+
+    private func updateOnlineBadgeSubscription(peer: EnginePeer) {
+        let peerId = peer.id
+        let rawPeer = peer._asPeer()
+        var isBot = false
+        if let user = rawPeer as? TelegramUser {
+            isBot = user.isBot
+        }
+        guard MangoVisualPreferences.showOnlineBadge, peerId.namespace == Namespaces.Peer.CloudUser, !isBot, !rawPeer.isDeleted, peerId != self.context.account.peerId else {
+            self.onlineBadgeDisposable.set(nil)
+            self.setOnlineBadgeVisible(false)
+            return
+        }
+        self.onlineBadgeDisposable.set((self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Presence(id: peerId))
+        |> deliverOnMainQueue).startStrict(next: { [weak self] presence in
+            guard let strongSelf = self else {
+                return
+            }
+            var isOnline = false
+            if case let .present(until) = presence?.status, until > Int32(Date().timeIntervalSince1970) {
+                isOnline = true
+            }
+            strongSelf.setOnlineBadgeVisible(isOnline)
+        }))
+    }
+
+    private func setOnlineBadgeVisible(_ visible: Bool) {
+        if self.onlineBadgeNode.isHidden != !visible {
+            self.onlineBadgeNode.isHidden = !visible
+            self.setNeedsLayout()
+        }
     }
 
     override public func updateLayout(size: CGSize, leftInset: CGFloat, rightInset: CGFloat, transition: ContainedViewLayoutTransition) {
@@ -1235,6 +1280,12 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         self.avatarNode.position = avatarFrame.center
         self.avatarNode.bounds = CGRect(origin: CGPoint(), size: avatarFrame.size)
         self.avatarNode.updateSize(size: avatarFrame.size)
+
+        let badgeSize: CGFloat = 10.0
+        self.onlineBadgeNode.cornerRadius = badgeSize / 2.0
+        self.onlineBadgeNode.frame = CGRect(x: avatarFrame.maxX - badgeSize - 1.0, y: avatarFrame.maxY - badgeSize - 1.0, width: badgeSize, height: badgeSize)
+        self.onlineBadgeNode.layer.borderWidth = 2.0
+        self.onlineBadgeNode.layer.borderColor = UIColor(white: 0.0, alpha: 0.35).cgColor
     }
 
     override public func animateRemoved(duration: Double) {

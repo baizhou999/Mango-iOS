@@ -648,11 +648,16 @@ public class AdMessagesHistoryContext {
 
             self?.impl.with { impl in
                 let stateDisposable = impl.state.get().start(next: { state in
+                    let visibleMessages: [Message]
                     if hideAds {
-                        subscriber.putNext((state.interPostInterval, [], state.startDelay, state.betweenDelay))
+                        visibleMessages = []
                     } else {
-                        subscriber.putNext((state.interPostInterval, state.messages, state.startDelay, state.betweenDelay))
+                        // 内置广告链接屏蔽词命中（白名单频道除外）
+                        visibleMessages = state.messages.filter { message in
+                            return !MangoAdBlock.shouldHideText(message.text)
+                        }
                     }
+                    subscriber.putNext((state.interPostInterval, visibleMessages, state.startDelay, state.betweenDelay))
                 })
                 disposable.set(stateDisposable)
             }

@@ -1,6 +1,7 @@
 import Foundation
 import Postbox
 import SwiftSignalKit
+import MangoSettings
 internal import TelegramApi
 import MtProtoKit
 
@@ -29,11 +30,99 @@ public enum TranslationTone: String {
     case formal
 }
 
+// MARK: - 链接处理（对齐 Android Mango v5.1.0：只翻译链接之间的文本）
+
+private struct MangoTranslationLinkSegment {
+    let token: String
+    let text: String
+    let type: MessageTextEntityType
+}
+
+/// 把链接实体替换为可在翻译往返中保留下来的占位令牌；没有链接时返回 nil
+private func mangoMaskTranslationLinks(text: String, entities: [MessageTextEntity]) -> (masked: String, segments: [MangoTranslationLinkSegment])? {
+    let nsText = text as NSString
+    var selected: [(range: Range<Int>, type: MessageTextEntityType)] = []
+    for entity in entities {
+        switch entity.type {
+        case .Url, .Email, .TextUrl, .TextMention, .Mention:
+            if entity.range.lowerBound >= 0, entity.range.upperBound <= nsText.length, !entity.range.isEmpty {
+                selected.append((entity.range, entity.type))
+            }
+        default:
+            break
+        }
+    }
+    guard !selected.isEmpty else {
+        return nil
+    }
+    selected.sort(by: { $0.range.lowerBound < $1.range.lowerBound })
+    // 纯链接消息直接返回原文，不发起翻译
+    if selected.reduce(0, { $0 + $1.range.count }) >= nsText.length {
+        return nil
+    }
+
+    var segments: [MangoTranslationLinkSegment] = []
+    var result = ""
+    var cursor = 0
+    for item in selected {
+        if item.range.lowerBound < cursor {
+            continue
+        }
+        if item.range.lowerBound > cursor {
+            result += nsText.substring(with: NSRange(location: cursor, length: item.range.lowerBound - cursor))
+        }
+        let token = "\u{E000}\(segments.count)\u{E001}"
+        segments.append(MangoTranslationLinkSegment(token: token, text: nsText.substring(with: NSRange(location: item.range.lowerBound, length: item.range.count)), type: item.type))
+        result += token
+        cursor = item.range.upperBound
+    }
+    if cursor < nsText.length {
+        result += nsText.substring(with: NSRange(location: cursor, length: nsText.length - cursor))
+    }
+    return (result, segments)
+}
+
+/// 把翻译结果里的占位令牌换回原始链接文本，并重建链接实体
+private func mangoRestoreTranslationLinks(text: String, segments: [MangoTranslationLinkSegment]) -> (String, [MessageTextEntity]) {
+    guard !segments.isEmpty else {
+        return (text, [])
+    }
+    var result = text
+    var resultEntities: [MessageTextEntity] = []
+    var cursor = 0
+    for segment in segments {
+        let nsResult = result as NSString
+        guard cursor <= nsResult.length else {
+            continue
+        }
+        let searchRange = NSRange(location: cursor, length: nsResult.length - cursor)
+        let found = nsResult.range(of: segment.token, options: [], range: searchRange)
+        if found.location == NSNotFound {
+            continue
+        }
+        let length = segment.text.utf16.count
+        result = nsResult.replacingCharacters(in: found, with: segment.text)
+        resultEntities.append(MessageTextEntity(range: found.location ..< (found.location + length), type: segment.type))
+        cursor = found.location + length
+    }
+    return (result, resultEntities)
+}
+
 func _internal_translate(network: Network, text: String, toLang: String, entities: [MessageTextEntity] = [], tone: TranslationTone = .neutral, peer: Api.InputPeer? = nil, messageId: Int32? = nil) -> Signal<(String, [MessageTextEntity])?, TranslationError> {
     var flags: Int32 = 0
 
     if tone != .neutral {
         flags |= (1 << 2)
+    }
+
+    // 带链接的消息只翻译链接之间的文本
+    var linkSegments: [MangoTranslationLinkSegment] = []
+    var requestText = text
+    var requestEntities = entities
+    if !(peer != nil && messageId != nil), let masked = mangoMaskTranslationLinks(text: text, entities: entities) {
+        requestText = masked.masked
+        requestEntities = []
+        linkSegments = masked.segments
     }
 
     let apiText: [Api.TextWithEntities]?
@@ -42,7 +131,7 @@ func _internal_translate(network: Network, text: String, toLang: String, entitie
         apiText = nil
     } else {
         flags |= (1 << 1)
-        apiText = [.textWithEntities(.init(text: text, entities: apiEntitiesFromMessageTextEntities(entities, associatedPeers: SimpleDictionary())))]
+        apiText = [.textWithEntities(.init(text: requestText, entities: apiEntitiesFromMessageTextEntities(requestEntities, associatedPeers: SimpleDictionary())))]
     }
 
     return network.request(Api.functions.messages.translateText(flags: flags, peer: peer, id: messageId.flatMap { [$0] }, text: apiText, toLang: toLang, tone: tone.rawValue))
@@ -69,6 +158,10 @@ func _internal_translate(network: Network, text: String, toLang: String, entitie
             let results = translateResultData.result
             if case let .textWithEntities(textWithEntitiesData) = results.first {
                 let (text, entities) = (textWithEntitiesData.text, textWithEntitiesData.entities)
+                if !linkSegments.isEmpty {
+                    let restored = mangoRestoreTranslationLinks(text: text, segments: linkSegments)
+                    return .single((restored.0, restored.1))
+                }
                 return .single((text, messageTextEntitiesFromApiEntities(entities)))
             } else {
                 return .single(nil)
@@ -180,8 +273,18 @@ func _internal_translateTexts(network: Network, texts: [(String, [MessageTextEnt
     }
     
     var apiTexts: [Api.TextWithEntities] = []
+    var linkSegmentsByIndex: [[MangoTranslationLinkSegment]] = []
     for text in texts {
-        apiTexts.append(.textWithEntities(.init(text: text.0, entities: apiEntitiesFromMessageTextEntities(text.1, associatedPeers: SimpleDictionary()))))
+        var value = text.0
+        var entities = text.1
+        var segments: [MangoTranslationLinkSegment] = []
+        if let masked = mangoMaskTranslationLinks(text: text.0, entities: text.1) {
+            value = masked.masked
+            entities = []
+            segments = masked.segments
+        }
+        linkSegmentsByIndex.append(segments)
+        apiTexts.append(.textWithEntities(.init(text: value, entities: apiEntitiesFromMessageTextEntities(entities, associatedPeers: SimpleDictionary()))))
     }
 
     return network.request(Api.functions.messages.translateText(flags: flags, peer: nil, id: nil, text: apiTexts, toLang: toLang, tone: tone.rawValue))
@@ -208,7 +311,13 @@ func _internal_translateTexts(network: Network, texts: [(String, [MessageTextEnt
             for result in results {
                 if case let .textWithEntities(textWithEntitiesData) = result {
                     let (text, entities) = (textWithEntitiesData.text, textWithEntitiesData.entities)
-                    texts.append((text, messageTextEntitiesFromApiEntities(entities)))
+                    let index = texts.count
+                    if index < linkSegmentsByIndex.count, !linkSegmentsByIndex[index].isEmpty {
+                        let restored = mangoRestoreTranslationLinks(text: text, segments: linkSegmentsByIndex[index])
+                        texts.append((restored.0, restored.1))
+                    } else {
+                        texts.append((text, messageTextEntitiesFromApiEntities(entities)))
+                    }
                 }
             }
         }
@@ -341,9 +450,45 @@ private func _internal_translateMessagesByPeerId(account: Account, peerId: Engin
 
         let id: [Int32] = plainMessageIds.map { $0.id }
 
+        let plainMessages = messages.filter { message in plainMessageIds.contains(message.id) }
+        let hasLinkMessages = plainMessages.contains(where: { message in
+            let entities = (message.attributes.first(where: { $0 is TextEntitiesMessageAttribute }) as? TextEntitiesMessageAttribute)?.entities ?? []
+            return mangoMaskTranslationLinks(text: message.text, entities: entities) != nil
+        })
+
         let msgs: Signal<Api.messages.TranslatedText?, TranslationError>
         if id.isEmpty {
             msgs = .single(nil)
+        } else if hasLinkMessages {
+            // 含链接的消息改走文本翻译，只翻译链接之间的文本
+            msgs = account.postbox.transaction { transaction -> [(EngineMessage.Id, String, [MessageTextEntity])] in
+                var items: [(EngineMessage.Id, String, [MessageTextEntity])] = []
+                for messageId in plainMessageIds {
+                    if let message = transaction.getMessage(messageId) {
+                        let entities = (message.attributes.first(where: { $0 is TextEntitiesMessageAttribute }) as? TextEntitiesMessageAttribute)?.entities ?? []
+                        items.append((messageId, message.text, entities))
+                    } else {
+                        items.append((messageId, "", []))
+                    }
+                }
+                return items
+            }
+            |> castError(TranslationError.self)
+            |> mapToSignal { items -> Signal<Api.messages.TranslatedText?, TranslationError> in
+                var signals: [Signal<(String, [MessageTextEntity])?, TranslationError>] = []
+                for item in items {
+                    signals.append(_internal_translate(network: account.network, text: item.1, toLang: toLang, entities: item.2, tone: tone))
+                }
+                return combineLatest(signals)
+                |> map { results -> Api.messages.TranslatedText? in
+                    var apiResults: [Api.TextWithEntities] = []
+                    for (index, item) in items.enumerated() {
+                        let pair = (index < results.count ? results[index] : nil) ?? (item.1, item.2)
+                        apiResults.append(.textWithEntities(.init(text: pair.0, entities: apiEntitiesFromMessageTextEntities(pair.1, associatedPeers: SimpleDictionary()))))
+                    }
+                    return .translateResult(.init(result: apiResults))
+                }
+            }
         } else {
             if enableLocalIfPossible, let engineExperimentalInternalTranslationService, let fromLang {
                 msgs = account.postbox.transaction { transaction -> [MessageId: String] in

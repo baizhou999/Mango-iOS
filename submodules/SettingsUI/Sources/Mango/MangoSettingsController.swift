@@ -8,6 +8,7 @@ import ItemListUI
 import PresentationDataUtils
 import AccountContext
 import UndoUI
+import AlertUI
 import MangoSettings
 
 private enum MangoTextInputField: String {
@@ -28,11 +29,17 @@ private enum MangoTextInputField: String {
     case downloadSpeedBoost
     case uploadSpeedBoost
     case autoCleanupIntervalDays
+    case autoReactionEmoji
 }
 
 private enum MangoSettingsAction {
     case clearCacheNow
     case openProxySettings
+    case confirmAutoReaction
+    case refreshRemoteConfig
+    case showRemoteConfigStatus
+    case showAnnouncement
+    case showProxyList
 }
 
 private final class MangoSettingsControllerArguments {
@@ -66,12 +73,15 @@ private enum MangoSettingsSection: Int32 {
     case tools = 8
     case modules = 9
     case about = 10
+    case visual = 11
+    case remote = 12
 }
 
 private enum MangoSettingsEntry: ItemListNodeEntry {
     case searchInput(String)
     case header(Int32, MangoSettingsSection, String)
     case switchRow(Int32, MangoSettingsSection, String, Bool, WritableKeyPath<MangoSettingsState, Bool>)
+    case gatedSwitchRow(Int32, MangoSettingsSection, String, Bool, WritableKeyPath<MangoSettingsState, Bool>, MangoSettingsAction)
     case textRow(Int32, MangoSettingsSection, String, String, String, MangoTextInputField)
     case actionRow(Int32, MangoSettingsSection, String, MangoSettingsAction)
     case footer(Int32, MangoSettingsSection, String)
@@ -82,7 +92,7 @@ extension MangoSettingsEntry {
         switch self {
         case .searchInput:
             return MangoSettingsSection.search.rawValue
-        case let .header(_, s, _), let .switchRow(_, s, _, _, _), let .textRow(_, s, _, _, _, _), let .actionRow(_, s, _, _), let .footer(_, s, _):
+        case let .header(_, s, _), let .switchRow(_, s, _, _, _), let .gatedSwitchRow(_, s, _, _, _, _), let .textRow(_, s, _, _, _, _), let .actionRow(_, s, _, _), let .footer(_, s, _):
             return s.rawValue
         }
     }
@@ -91,14 +101,14 @@ extension MangoSettingsEntry {
         switch self {
         case .searchInput:
             return 0
-        case let .header(id, _, _), let .switchRow(id, _, _, _, _), let .textRow(id, _, _, _, _, _), let .actionRow(id, _, _, _), let .footer(id, _, _):
+        case let .header(id, _, _), let .switchRow(id, _, _, _, _), let .gatedSwitchRow(id, _, _, _, _, _), let .textRow(id, _, _, _, _, _), let .actionRow(id, _, _, _), let .footer(id, _, _):
             return id
         }
     }
 
     var searchableTitle: String {
         switch self {
-        case let .switchRow(_, _, title, _, _), let .textRow(_, _, title, _, _, _), let .actionRow(_, _, title, _):
+        case let .switchRow(_, _, title, _, _), let .gatedSwitchRow(_, _, title, _, _, _), let .textRow(_, _, title, _, _, _), let .actionRow(_, _, title, _):
             return title
         default:
             return ""
@@ -122,6 +132,16 @@ extension MangoSettingsEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { state in
                     state[keyPath: keyPath] = value
+                }
+            })
+        case let .gatedSwitchRow(_, _, title, value, keyPath, action):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
+                if value {
+                    arguments.performAction(action)
+                } else {
+                    arguments.update { state in
+                        state[keyPath: keyPath] = false
+                    }
                 }
             })
         case let .textRow(_, _, _, placeholder, text, field):
@@ -162,6 +182,7 @@ private func initialMangoTextValues(_ settings: MangoSettingsState) -> [MangoTex
     values[.downloadSpeedBoost] = settings.downloadSpeedBoost == 0 ? "" : String(settings.downloadSpeedBoost)
     values[.uploadSpeedBoost] = settings.uploadSpeedBoost == 0 ? "" : String(settings.uploadSpeedBoost)
     values[.autoCleanupIntervalDays] = String(settings.autoCleanupIntervalDays)
+    values[.autoReactionEmoji] = settings.autoReactionEmoji
     return values
 }
 
@@ -204,6 +225,8 @@ private func applyMangoTextUpdate(_ field: MangoTextInputField, _ value: String)
         MangoSettingsStore.update { $0.uploadSpeedBoost = Int(trimmed) ?? 0 }
     case .autoCleanupIntervalDays:
         MangoSettingsStore.update { $0.autoCleanupIntervalDays = Int(trimmed) ?? 7 }
+    case .autoReactionEmoji:
+        MangoSettingsStore.update { $0.autoReactionEmoji = trimmed }
     }
 }
 
@@ -238,6 +261,9 @@ private func mangoSettingsEntries(
     }
     func addSwitch(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>) {
         add(.switchRow(id, s, title, value, keyPath))
+    }
+    func addGatedSwitch(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ value: Bool, _ keyPath: WritableKeyPath<MangoSettingsState, Bool>, _ action: MangoSettingsAction) {
+        add(.gatedSwitchRow(id, s, title, value, keyPath, action))
     }
     func addText(_ id: Int32, _ s: MangoSettingsSection, _ title: String, _ placeholder: String, _ field: MangoTextInputField) {
         add(.textRow(id, s, title, placeholder, textValues[field] ?? "", field))
@@ -324,11 +350,22 @@ private func mangoSettingsEntries(
     // 自动化
     addHeader(55, .automation, "自动化")
     addSwitch(56, .automation, "自动已读", settings.autoRead, \.autoRead)
-    addSwitch(57, .automation, "自动已读随机回复", settings.autoReadRandomReply, \.autoReadRandomReply)
-    addSwitch(58, .automation, "群聊自动已读回复", settings.autoReadReplyGroups, \.autoReadReplyGroups)
-    addSwitch(59, .automation, "自动翻译消息", settings.autoTranslateMessages, \.autoTranslateMessages)
-    addSwitch(60, .automation, "出站消息自动翻译", settings.outgoingTranslationEnabled, \.outgoingTranslationEnabled)
-    addFooter(61, .automation, "自动翻译将消息翻译为中文；需系统翻译服务可用。")
+    addGatedSwitch(57, .automation, "自动表情回应", settings.autoReactionEnabled, \.autoReactionEnabled, .confirmAutoReaction)
+    if settings.autoReactionEnabled && settings.autoReactionConfirmed {
+        addSwitch(58, .automation, "频道内自动回应", settings.autoReactionChannels, \.autoReactionChannels)
+        addSwitch(59, .automation, "群组内自动回应", settings.autoReactionGroups, \.autoReactionGroups)
+        addSwitch(60, .automation, "私聊内自动回应", settings.autoReactionPrivate, \.autoReactionPrivate)
+        addText(61, .automation, "回应表情", "默认 👍", .autoReactionEmoji)
+    }
+    addSwitch(62, .automation, "自动翻译消息", settings.autoTranslateMessages, \.autoTranslateMessages)
+    addSwitch(63, .automation, "出站消息自动翻译", settings.outgoingTranslationEnabled, \.outgoingTranslationEnabled)
+    addFooter(64, .automation, "自动表情回应默认关闭，开启需二次确认；带链接的消息只翻译链接之间的文本。")
+
+    // 视觉
+    addHeader(100, .visual, "媒体与显示")
+    addSwitch(101, .visual, "显示在线圆点", settings.showOnlineBadge, \.showOnlineBadge)
+    addSwitch(102, .visual, "禁用点按切换图片/头像", settings.disableTapMediaSwitch, \.disableTapMediaSwitch)
+    addFooter(103, .visual, "在线圆点显示在群聊发送者头像右下角，使用当前账号可见的在线状态，过期自动隐藏。iOS 图片查看器与头像浏览默认滑动翻页；该开关用于关闭点按切换入口。")
 
     // 外观
     addHeader(62, .appearance, "外观")
@@ -348,6 +385,15 @@ private func mangoSettingsEntries(
     addSwitch(74, .tools, "展开全部账号", settings.accountsExpand, \.accountsExpand)
     addSwitch(75, .tools, "跨账号收件箱", settings.crossAccountInbox, \.crossAccountInbox)
     addFooter(76, .tools, "代理订阅源支持定时拉取远程代理列表。")
+
+    // 内置远程配置
+    addHeader(110, .remote, "远程配置")
+    addSwitch(111, .remote, "启用内置远程配置", settings.remoteConfigEnabled, \.remoteConfigEnabled)
+    addAction(112, .remote, "立即刷新远程配置", .refreshRemoteConfig)
+    addAction(113, .remote, "查看各链接同步状态", .showRemoteConfigStatus)
+    addAction(114, .remote, "查看公告", .showAnnouncement)
+    addAction(115, .remote, "查看代理列表", .showProxyList)
+    addFooter(116, .remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。")
 
     // 独立模块
     addHeader(77, .modules, "独立模块")
@@ -377,6 +423,7 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
 
     var presentUndoImpl: ((UndoOverlayContent) -> Void)?
     var pushImpl: ((ViewController) -> Void)?
+    var presentControllerImpl: ((ViewController) -> Void)?
 
     let arguments = MangoSettingsControllerArguments(
         update: { transform in
@@ -402,6 +449,49 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
                 presentUndoImpl?(.info(title: nil, text: "缓存清理已开始", timeout: nil, customUndoText: nil))
             case .openProxySettings:
                 pushImpl?(proxySettingsController(context: context))
+            case .confirmAutoReaction:
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let controller = textAlertController(context: context, title: "开启自动表情回应", text: "开启后会自动为你收到的消息添加表情回应，可分别控制频道、群组、私聊范围。", actions: [
+                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                    TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {
+                        MangoSettingsStore.update { state in
+                            state.autoReactionEnabled = true
+                            state.autoReactionConfirmed = true
+                        }
+                        settingsPromise.set(MangoSettingsStore.shared)
+                    })
+                ])
+                presentControllerImpl?(controller)
+            case .refreshRemoteConfig:
+                presentUndoImpl?(.info(title: nil, text: "正在刷新远程配置…", timeout: nil, customUndoText: nil))
+                MangoRemoteConfig.refreshIfNeeded(force: true, completion: { updated in
+                    presentUndoImpl?(.info(title: nil, text: updated ? "远程配置已更新" : "刷新失败，继续使用本地缓存", timeout: nil, customUndoText: nil))
+                })
+            case .showRemoteConfigStatus:
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let controller = textAlertController(context: context, title: "远程配置状态", text: MangoRemoteConfig.statusSummary(), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
+                presentControllerImpl?(controller)
+            case .showAnnouncement:
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let announcement = MangoRemoteConfig.announcement
+                let controller = textAlertController(context: context, title: "公告", text: announcement.isEmpty ? "暂无公告，请先刷新远程配置。" : announcement, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
+                presentControllerImpl?(controller)
+            case .showProxyList:
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                let entries = MangoRemoteConfig.proxies
+                var text = "暂无代理，请先刷新远程配置。"
+                if !entries.isEmpty {
+                    text = entries.map({ "\($0.name)\n\($0.url)" }).joined(separator: "\n\n")
+                }
+                var actions: [TextAlertAction] = []
+                if !entries.isEmpty {
+                    actions.append(TextAlertAction(type: .genericAction, title: "复制全部", action: {
+                        UIPasteboard.general.string = entries.map({ $0.url }).joined(separator: "\n")
+                    }))
+                }
+                actions.append(TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {}))
+                let controller = textAlertController(context: context, title: "代理列表", text: text, actions: actions)
+                presentControllerImpl?(controller)
             }
         }
     )
@@ -438,6 +528,9 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
     }
     pushImpl = { [weak controller] c in
         controller?.push(c)
+    }
+    presentControllerImpl = { [weak controller] c in
+        controller?.present(c, in: .window(.root))
     }
 
     return controller
