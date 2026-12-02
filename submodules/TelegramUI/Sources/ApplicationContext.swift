@@ -1135,7 +1135,7 @@ final class AuthorizedApplicationContext {
 private final class MangoRemoteBootstrap {
     static let shared = MangoRemoteBootstrap()
 
-    private var timer: Timer?
+    private var timer: Foundation.Timer?
     private var context: AccountContext?
     private var mainWindow: Window1?
 
@@ -1147,7 +1147,7 @@ private final class MangoRemoteBootstrap {
         self.mainWindow = mainWindow
         self.performCheck()
         if self.timer == nil {
-            self.timer = Timer.scheduledTimer(withTimeInterval: MangoRemoteConfig.checkInterval, repeats: true, block: { [weak self] _ in
+            self.timer = Foundation.Timer.scheduledTimer(withTimeInterval: MangoRemoteConfig.checkInterval, repeats: true, block: { [weak self] _ in
                 self?.performCheck()
             })
         }
