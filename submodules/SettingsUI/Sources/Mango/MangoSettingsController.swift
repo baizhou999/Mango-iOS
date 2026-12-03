@@ -398,7 +398,7 @@ private func mangoSettingsEntries(
     addAction(.remote, "查看各链接同步状态", .showRemoteConfigStatus)
     addAction(.remote, "查看公告", .showAnnouncement)
     addAction(.remote, "查看代理列表", .showProxyList)
-    addFooter(.remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。")
+    addFooter(.remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。代理会自动写入「数据与存储 → 代理」并启用；包内另带 4 条兜底代理，保证首次安装无网络时也能连上。")
 
     // 独立模块
     addHeader(.modules, "独立模块")

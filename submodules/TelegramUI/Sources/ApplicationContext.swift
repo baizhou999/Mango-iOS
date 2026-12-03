@@ -283,6 +283,7 @@ final class AuthorizedApplicationContext {
         }))
         
         MangoAutoCleanup.runIfNeeded(context: context)
+        MangoProxyInstaller.applyIfNeeded(context: context)
         MangoRemoteBootstrap.shared.start(context: context, mainWindow: mainWindow)
 
         self.inAppNotificationSettingsDisposable.set(((context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])) |> deliverOnMainQueue).start(next: { [weak self] sharedData in
@@ -1154,7 +1155,10 @@ private final class MangoRemoteBootstrap {
     }
 
     private func performCheck() {
-        MangoRemoteConfig.refreshIfNeeded(force: false, completion: { [weak self] _ in
+        MangoRemoteConfig.refreshIfNeeded(force: false, completion: { [weak self] updated in
+            if updated, let context = self?.context {
+                MangoProxyInstaller.apply(context: context)
+            }
             self?.presentPendingAnnouncement()
         })
     }

@@ -235,9 +235,27 @@ public enum MangoRemoteConfig {
         return rawLines(text(for: source))
     }
 
+    /// 内置代理兜底列表：首次安装时还没有网络，远程配置拉不到，必须用编译进包里的代理先把连接打通
+    private static let builtinProxyText = """
+    🥭独家-https://t.me/proxy?server=35.198.244.242&port=12347&secret=eeb7f01f7abec67bbaf227ce230659e08a7777772e6d6963726f736f66742e636f6d
+    🥭独家2-https://t.me/proxy?server=35.198.244.242&port=12346&secret=eeb7f01f7abec67bbaf227ce230659e08a7777772e6d6963726f736f66742e636f6d
+    🥭独家3-tg://proxy?server=35.198.244.242&port=12345&secret=eeb7f01f7abec67bbaf227ce230659e08a7777772e6d6963726f736f66742e636f6d
+    🥭1-tg://proxy?server=136.85.80.227&port=12345&secret=ee7197ac3ebb5e3b1cd9c5daf96b47d89b7777772e6d6963726f736f66742e636f6d
+    """
+
+    public static var builtinProxies: [MangoProxyEntry] {
+        return parseProxies(builtinProxyText)
+    }
+
+    /// 远程列表优先，拉取失败时回退到内置列表
     public static var proxies: [MangoProxyEntry] {
+        let remote = parseProxies(text(for: .proxies))
+        return remote.isEmpty ? builtinProxies : remote
+    }
+
+    private static func parseProxies(_ text: String) -> [MangoProxyEntry] {
         var result: [MangoProxyEntry] = []
-        for line in lines(for: .proxies) {
+        for line in rawLines(text) {
             guard let start = proxyURLStartIndex(in: line) else {
                 continue
             }
