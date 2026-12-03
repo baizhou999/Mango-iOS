@@ -128,7 +128,7 @@ public struct MangoSettingsState: Equatable {
         alertMutedChatsOnKeywordMatch = true
         sendConfirmationEnabled = false
         antiRecallEnabled = false
-        adBlockEnabled = false
+        adBlockEnabled = true
         adBlockWhitelistPeerIds = []
         hideProxyIcon = false
         autoCleanupEnabled = false
@@ -186,7 +186,7 @@ public struct MangoSettingsState: Equatable {
         accountsExpand = false
 
         keywordFilterEnabled = false
-        keywordFilterRemoteUpdates = false
+        keywordFilterRemoteUpdates = true
         keywordFilterKeywords = []
         keywordFilterWhitelist = []
         autoReplyEnabled = false
@@ -205,7 +205,7 @@ public struct MangoSettingsState: Equatable {
         disableTapMediaSwitch = false
         remoteConfigEnabled = true
 
-        scamUserWarningEnabled = false
+        scamUserWarningEnabled = true
         largeFileGuardEnabled = false
         notificationRulesEnabled = false
         performanceMonitorEnabled = false

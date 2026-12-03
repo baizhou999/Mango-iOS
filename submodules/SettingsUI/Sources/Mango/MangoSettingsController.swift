@@ -411,7 +411,6 @@ private func mangoSettingsEntries(
     addSwitch(.modules, "设置同步", settings.settingsSyncEnabled, \.settingsSyncEnabled)
     addSwitch(.modules, "定时提醒", settings.messageReminderEnabled, \.messageReminderEnabled)
     addSwitch(.modules, "置顶搜索频道", settings.pinnedSearchChannelsEnabled, \.pinnedSearchChannelsEnabled)
-    addSwitch(.modules, "自动加入频道", settings.autoJoinChannelsEnabled, \.autoJoinChannelsEnabled)
     addFooter(.modules, "独立模块功能逐步接入中。")
 
     // 关于
@@ -550,7 +549,7 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
         let updatedTheme = presentationData.theme.withModalBlocksBackground()
         presentationData = presentationData.withUpdated(theme: updatedTheme)
 
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("芒果设置"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("扩展中心"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: mangoSettingsEntries(settings: settings, searchText: searchText, textValues: textValues), style: .blocks, animateChanges: true)
 
         return (controllerState, (listState, arguments))
