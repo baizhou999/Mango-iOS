@@ -278,6 +278,83 @@ public enum MangoRemoteConfig {
         return nil
     }
 
+    // MARK: 代理链接解析（不依赖 TelegramCore，便于在各层复用）
+
+    public struct ProxyServerSpec: Equatable {
+        public let host: String
+        public let port: Int32
+        public let secretHex: String?
+        public let username: String?
+        public let password: String?
+
+        public init(host: String, port: Int32, secretHex: String?, username: String?, password: String?) {
+            self.host = host
+            self.port = port
+            self.secretHex = secretHex
+            self.username = username
+            self.password = password
+        }
+    }
+
+    /// 支持 t.me/proxy、tg://proxy、t.me/socks、tg://socks 四种形式
+    public static func parseProxyLink(_ value: String) -> ProxyServerSpec? {
+        guard let components = URLComponents(string: value) else {
+            return nil
+        }
+        let scheme = (components.scheme ?? "").lowercased()
+        let host = (components.host ?? "").lowercased()
+        let path = components.path.lowercased()
+        let isTg = scheme == "tg" && (host == "proxy" || host == "socks")
+        let isWeb = (scheme == "http" || scheme == "https") && host == "t.me" && (path == "/proxy" || path == "/socks")
+        guard isTg || isWeb else {
+            return nil
+        }
+        var items: [String: String] = [:]
+        for item in components.queryItems ?? [] {
+            if let value = item.value {
+                items[item.name.lowercased()] = value
+            }
+        }
+        guard let server = items["server"] ?? items["host"], !server.isEmpty, let portText = items["port"], let port = Int32(portText), port > 0 else {
+            return nil
+        }
+        var secret = items["secret"]
+        if let value = secret, value.isEmpty {
+            secret = nil
+        }
+        return ProxyServerSpec(host: server, port: port, secretHex: secret, username: items["user"] ?? items["username"], password: items["pass"] ?? items["password"])
+    }
+
+    public static func hexData(_ hex: String) -> Data? {
+        let value = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.count % 2 == 0 else {
+            return nil
+        }
+        var data = Data()
+        var index = value.startIndex
+        while index < value.endIndex {
+            let next = value.index(index, offsetBy: 2)
+            guard let byte = UInt8(value[index..<next], radix: 16) else {
+                return nil
+            }
+            data.append(byte)
+            index = next
+        }
+        return data
+    }
+
+    // MARK: 代理写入诊断
+
+    private static let proxyInstallKey = "mango.proxy.install.last"
+
+    public static var proxyInstallSummary: String {
+        return defaults.string(forKey: proxyInstallKey) ?? "未执行"
+    }
+
+    public static func recordProxyInstall(_ text: String) {
+        defaults.set(text, forKey: proxyInstallKey)
+    }
+
     public static var pinnedChannels: [String] {
         return normalizeChannels(lines(for: .pinnedChannels))
     }
@@ -396,6 +473,7 @@ public enum MangoRemoteConfig {
             }
             lines.append("\(source.title)：\(countText) · \(timeText)")
         }
+        lines.append("代理写入：\(proxyInstallSummary)")
         return lines.joined(separator: "\n")
     }
 }

@@ -40,6 +40,7 @@ private enum MangoSettingsAction {
     case showRemoteConfigStatus
     case showAnnouncement
     case showProxyList
+    case applyBuiltinProxy
 }
 
 private final class MangoSettingsControllerArguments {
@@ -398,6 +399,7 @@ private func mangoSettingsEntries(
     addAction(.remote, "查看各链接同步状态", .showRemoteConfigStatus)
     addAction(.remote, "查看公告", .showAnnouncement)
     addAction(.remote, "查看代理列表", .showProxyList)
+    addAction(.remote, "应用内置代理（立即生效）", .applyBuiltinProxy)
     addFooter(.remote, "已内置代理、置顶频道、广告链接屏蔽词、频道留链接白名单、反诈词库、骗子标记与公告 7 个链接，启动时异步拉取，每 2 小时最多刷新一次，失败沿用上次缓存。代理会自动写入「数据与存储 → 代理」并启用；包内另带 4 条兜底代理，保证首次安装无网络时也能连上。")
 
     // 独立模块
@@ -497,6 +499,41 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
                 actions.append(TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {}))
                 let controller = textAlertController(context: context, title: "代理列表", text: text, actions: actions)
                 presentControllerImpl?(controller)
+            case .applyBuiltinProxy:
+                var servers: [ProxyServerSettings] = []
+                for entry in MangoRemoteConfig.proxies {
+                    guard let spec = MangoRemoteConfig.parseProxyLink(entry.url) else {
+                        continue
+                    }
+                    let server: ProxyServerSettings
+                    if let secretHex = spec.secretHex, let secret = MangoRemoteConfig.hexData(secretHex) {
+                        server = ProxyServerSettings(host: spec.host, port: spec.port, connection: .mtp(secret: secret))
+                    } else if let username = spec.username {
+                        server = ProxyServerSettings(host: spec.host, port: spec.port, connection: .socks5(username: username, password: spec.password))
+                    } else {
+                        continue
+                    }
+                    if !servers.contains(server) {
+                        servers.append(server)
+                    }
+                }
+                guard !servers.isEmpty else {
+                    presentUndoImpl?(.info(title: nil, text: "没有解析到可用代理", timeout: nil, customUndoText: nil))
+                    return
+                }
+                let _ = updateProxySettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+                    var updated = current
+                    for server in servers where !updated.servers.contains(server) {
+                        updated.servers.append(server)
+                    }
+                    updated.enabled = true
+                    if let active = updated.activeServer, updated.servers.contains(active) {
+                    } else {
+                        updated.activeServer = servers[0]
+                    }
+                    return updated
+                }).start()
+                presentUndoImpl?(.info(title: nil, text: "已写入 \(servers.count) 条代理并启用", timeout: nil, customUndoText: nil))
             }
         }
     )
