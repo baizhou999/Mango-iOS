@@ -20,6 +20,34 @@ import BoostLevelIconComponent
 private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
 private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
 
+/// 芒果：按数字 ID 区间粗略估算账号注册时间（Telegram 用户 ID 基本按注册顺序递增）
+private func mangoEstimatedRegistrationTime(userId: Int64) -> String? {
+    guard userId > 0 else {
+        return nil
+    }
+    let milestones: [(limit: Int64, year: Int)] = [
+        (10_000_000, 2013),
+        (50_000_000, 2014),
+        (100_000_000, 2015),
+        (250_000_000, 2016),
+        (450_000_000, 2017),
+        (700_000_000, 2018),
+        (1_000_000_000, 2019),
+        (1_400_000_000, 2020),
+        (1_900_000_000, 2021),
+        (2_500_000_000, 2022),
+        (3_200_000_000, 2023),
+        (4_000_000_000, 2024)
+    ]
+    for milestone in milestones {
+        if userId < milestone.limit {
+            return "约 \(milestone.year) 年"
+        }
+    }
+    return "约 2025 年及以后"
+}
+
+
 private func peerVerificationDescriptionEntities(_ verification: PeerVerification) -> [MessageTextEntity] {
     var result = verification.descriptionEntities
     for entity in generateTextEntities(verification.description, enabledTypes: [.allUrl]) {
@@ -103,6 +131,7 @@ func infoItems(
         let ItemPhoneNumber = 3000
         let ItemUsername = 3001
         let ItemBirthdate = 3002
+        let ItemMangoRegistration = 3102
         let ItemAbout = 3003
         let ItemNote = 3004
         let ItemAppFooter = 3005
@@ -241,6 +270,12 @@ func infoItems(
                 items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemBirthdate, context: context, label: isBirthdayToday ? presentationData.strings.UserInfo_BirthdayToday : presentationData.strings.UserInfo_Birthday, text: stringForCompactBirthday(birthday, strings: presentationData.strings, showAge: true), textColor: .primary, leftIcon: isBirthdayToday ? .birthday : nil, icon: isBirthdayToday ? .premiumGift : nil, action: birthdayAction, longTapAction: nil, iconAction: {
                     interaction.openPremiumGift()
                 }, contextAction: birthdayContextAction, requestLayout: { _ in
+                }))
+            }
+            
+            // 芒果：按用户 ID 区间估算注册时间（仅个人账号）
+            if let registrationText = mangoEstimatedRegistrationTime(userId: user.id.id) {
+                items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemMangoRegistration, label: "注册时间", text: registrationText, textColor: .primary, action: nil, requestLayout: { _ in
                 }))
             }
             
