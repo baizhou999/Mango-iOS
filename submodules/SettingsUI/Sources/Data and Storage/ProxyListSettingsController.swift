@@ -10,6 +10,7 @@ import PresentationDataUtils
 import AccountContext
 import ShareController
 import UrlEscaping
+import MangoSettings
 
 private final class ProxySettingsControllerArguments {
     let toggleEnabled: (Bool) -> Void
@@ -563,6 +564,11 @@ public func proxySettingsController(accountManager: AccountManager<TelegramAccou
                             continue
                         }
                         string = link
+                    }
+                    
+                    // 芒果内置代理分享时带上名字，接收方一眼能看出是芒果内置线路
+                    if MangoRemoteConfig.isBuiltinProxy(host: server.host, port: server.port) {
+                        string = MangoRemoteConfig.builtinProxyDisplayName + " " + string
                     }
                     
                     if !result.isEmpty {

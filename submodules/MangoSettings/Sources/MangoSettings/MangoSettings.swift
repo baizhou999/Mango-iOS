@@ -456,6 +456,11 @@ public enum MangoAntiRecall {
 // MARK: - 广告屏蔽
 
 public enum MangoAdBlock {
+    /// 是否隐藏“赞助商置顶频道”等广告推荐位
+    public static var shouldHideSponsored: Bool {
+        return MangoSettingsStore.shared.adBlockEnabled
+    }
+
     public static func shouldHideAds(peerId: Int64) -> Bool {
         let settings = MangoSettingsStore.shared
         guard settings.adBlockEnabled else {

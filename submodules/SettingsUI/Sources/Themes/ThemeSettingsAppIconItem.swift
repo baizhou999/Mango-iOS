@@ -403,6 +403,14 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                                     name = item.strings.Appearance_AppIconNew1
                                 case "New2":
                                     name = item.strings.Appearance_AppIconNew2
+                                case "Mango1":
+                                    name = "芒果1"
+                                case "Mango2":
+                                    name = "芒果2"
+                                case "Mango3":
+                                    name = "芒果3"
+                                case "Mango4":
+                                    name = "芒果4"
                                 case "Premium":
                                     name = item.strings.Appearance_AppIconPremium
                                 case "PremiumBlack":

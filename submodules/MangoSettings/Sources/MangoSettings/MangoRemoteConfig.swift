@@ -23,7 +23,7 @@ public enum MangoRemoteSource: String, CaseIterable {
         case .adBlockKeywords:
             return "广告链接屏蔽词"
         case .whitelistChannels:
-            return "频道留链接白名单"
+            return "芒果客户端频道流"
         case .scamKeywords:
             return "反诈词库"
         case .scamUserIds:
@@ -56,6 +56,29 @@ public enum MangoRemoteSource: String, CaseIterable {
     public var isListSource: Bool {
         return self != .announcement
     }
+
+    /// 云端内容改为频道 @hhhhp 的帖子（帖子正文或帖内 .txt 附件），登录后通过账号拉取并缓存
+    public var telegramPostId: Int32? {
+        switch self {
+        case .proxies:
+            return nil
+        case .pinnedChannels:
+            return 17543
+        case .adBlockKeywords:
+            return 17790
+        case .whitelistChannels:
+            return 17791
+        case .scamUserIds:
+            return 17792
+        case .announcement:
+            return 17793
+        case .scamKeywords:
+            return 17794
+        }
+    }
+
+    /// 频道用户名
+    public static let telegramChannelName = "hhhhp"
 }
 
 public struct MangoProxyEntry: Equatable {
@@ -359,6 +382,20 @@ public enum MangoRemoteConfig {
         return normalizeChannels(lines(for: .pinnedChannels))
     }
 
+    /// 内置代理统一展示名（列表、分享都用这个）
+    public static let builtinProxyDisplayName = "芒果内置代理"
+
+    /// 判断某个代理服务器是否来自芒果内置/远程代理列表
+    public static func isBuiltinProxy(host: String, port: Int32) -> Bool {
+        let lowered = host.lowercased()
+        for entry in proxies {
+            if let spec = parseProxyLink(entry.url), spec.host.lowercased() == lowered, spec.port == port {
+                return true
+            }
+        }
+        return false
+    }
+
     public static var whitelistChannels: [String] {
         return normalizeChannels(lines(for: .whitelistChannels))
     }
@@ -454,6 +491,29 @@ public enum MangoRemoteConfig {
 
     public static func markAnnouncementShown(_ text: String) {
         defaults.set(text, forKey: announcementShownKey)
+    }
+
+    // MARK: 账号内拉取（频道帖子 / 帖内 .txt 附件）
+
+    /// 是否到了下一次云端同步时间
+    public static func isCloudSyncDue() -> Bool {
+        let now = Date().timeIntervalSince1970
+        return now - lastRefresh >= checkInterval
+    }
+
+    /// 写入从频道帖子取到的内容（正文或 .txt 附件）
+    public static func storeSyncedText(_ text: String, for source: MangoRemoteSource) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.count <= maxPayloadBytes, isValidPayload(value, for: source) else {
+            return
+        }
+        defaults.set(value, forKey: keyPrefix + source.rawValue + ".text")
+        defaults.set(Date().timeIntervalSince1970, forKey: keyPrefix + source.rawValue + ".time")
+        defaults.removeObject(forKey: keyPrefix + source.rawValue + ".error")
+    }
+
+    public static func markCloudSynced() {
+        defaults.set(Date().timeIntervalSince1970, forKey: lastRefreshKey)
     }
 
     // MARK: 状态摘要（设置页展示）

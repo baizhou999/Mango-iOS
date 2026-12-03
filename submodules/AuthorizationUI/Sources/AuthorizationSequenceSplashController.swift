@@ -11,6 +11,9 @@ import SolidRoundedButtonNode
 import RMIntro
 
 public final class AuthorizationSequenceSplashController: ViewController {
+    /// 芒果：默认使用简体中文语言包（下载失败时回退英文，不阻塞登录流程）
+    private static let mangoDefaultLanguageCode = "zh-hans"
+
     private var controllerNode: AuthorizationSequenceSplashControllerNode {
         return self.displayNode as! AuthorizationSequenceSplashControllerNode
     }
@@ -84,7 +87,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
         self.statusBar.statusBarStyle = theme.intro.statusBarStyle.style
         
         self.controller.startMessaging = { [weak self] in
-            self?.activateLocalization("en")
+            self?.activateLocalization(AuthorizationSequenceSplashController.mangoDefaultLanguageCode)
         }
         self.controller.startMessagingInAlternativeLanguage = { [weak self] code in
             if let code = code {
@@ -93,7 +96,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
         }
         
         self.startButton.pressed = { [weak self] in
-            self?.activateLocalization("en")
+            self?.activateLocalization(AuthorizationSequenceSplashController.mangoDefaultLanguageCode)
         }
         
         self.controller.createStartButton = { [weak self] width in
@@ -242,7 +245,12 @@ public final class AuthorizationSequenceSplashController: ViewController {
             strongSelf.startButton.alpha = 0.6
             let accountManager = strongSelf.accountManager
             
-            strongSelf.activateLocalizationDisposable.set(TelegramEngineUnauthorized(account: strongSelf.account).localization.downloadAndApplyLocalization(accountManager: accountManager, languageCode: code).start(completed: {
+            strongSelf.activateLocalizationDisposable.set(TelegramEngineUnauthorized(account: strongSelf.account).localization.downloadAndApplyLocalization(accountManager: accountManager, languageCode: code).start(error: { _ in
+                // 语言包下载失败时继续用内置英文进入登录流程，避免卡在启动页
+                self?.controller.isEnabled = true
+                self?.startButton.alpha = 1.0
+                self?.pressNext(strings: nil)
+            }, completed: {
                 let _ = (accountManager.transaction { transaction -> PresentationStrings? in
                     let localizationSettings: LocalizationSettings?
                     if let current = transaction.getSharedData(SharedDataKeys.localizationSettings)?.get(LocalizationSettings.self) {

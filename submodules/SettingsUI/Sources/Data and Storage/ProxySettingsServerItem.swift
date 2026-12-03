@@ -9,6 +9,7 @@ import ItemListUI
 import PresentationDataUtils
 import ActivityIndicator
 import UrlEscaping
+import MangoSettings
 
 private let activitySize = CGSize(width: 24.0, height: 24.0)
 
@@ -250,9 +251,13 @@ private final class ProxySettingsServerItemNode: ItemListRevealOptionsItemNode {
             // render as `host/my%5Fapp`. The address is already restricted to ASCII
             // alphanumerics, `-`, `_`, `.` and `/` by canonicalHost/canonicalPath.
             let webProxyAddress = item.server.webProxyAddress
-            titleAttributedString.append(NSAttributedString(string: webProxyAddress ?? urlEncodedStringFromString(item.server.host), font: titleFont, textColor: item.theme.list.itemPrimaryTextColor))
-            if webProxyAddress == nil {
-                titleAttributedString.append(NSAttributedString(string: ":\(item.server.port)", font: titleFont, textColor: item.theme.list.itemSecondaryTextColor))
+            if MangoRemoteConfig.isBuiltinProxy(host: item.server.host, port: item.server.port) {
+                titleAttributedString.append(NSAttributedString(string: MangoRemoteConfig.builtinProxyDisplayName, font: titleFont, textColor: item.theme.list.itemPrimaryTextColor))
+            } else {
+                titleAttributedString.append(NSAttributedString(string: webProxyAddress ?? urlEncodedStringFromString(item.server.host), font: titleFont, textColor: item.theme.list.itemPrimaryTextColor))
+                if webProxyAddress == nil {
+                    titleAttributedString.append(NSAttributedString(string: ":\(item.server.port)", font: titleFont, textColor: item.theme.list.itemSecondaryTextColor))
+                }
             }
             let statusAttributedString = NSAttributedString(string: item.label, font: statusFont, textColor: item.labelAccent ? item.theme.list.itemAccentColor : item.theme.list.itemSecondaryTextColor)
             

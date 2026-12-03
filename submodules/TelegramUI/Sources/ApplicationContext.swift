@@ -1155,11 +1155,17 @@ private final class MangoRemoteBootstrap {
     }
 
     private func performCheck() {
-        MangoRemoteConfig.refreshIfNeeded(force: false, completion: { [weak self] updated in
-            if updated, let context = self?.context {
-                MangoProxyInstaller.apply(context: context)
-            }
-            self?.presentPendingAnnouncement()
+        guard let context = self.context else {
+            return
+        }
+        // 优先走账号内频道帖子同步（帖子正文 / 帖内 .txt 附件），失败时再回退到直连链接
+        MangoCloudSync.syncIfNeeded(context: context, force: false, completion: { [weak self] _ in
+            MangoRemoteConfig.refreshIfNeeded(force: false, completion: { updated in
+                if updated, let context = self?.context {
+                    MangoProxyInstaller.apply(context: context)
+                }
+                self?.presentPendingAnnouncement()
+            })
         })
     }
 

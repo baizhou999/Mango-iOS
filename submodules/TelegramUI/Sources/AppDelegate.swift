@@ -463,6 +463,16 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             UIDevice.current.isBatteryMonitoringEnabled = true
         }
         
+        // 芒果：首次启动时把默认应用图标切换为“芒果图标4”，用户后续可在外观里自行更换
+        if #available(iOS 10.3, *), !UserDefaults.standard.bool(forKey: "mango.defaultAppIconApplied") {
+            UserDefaults.standard.set(true, forKey: "mango.defaultAppIconApplied")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                if application.alternateIconName == nil {
+                    application.setAlternateIconName("Mango4", completionHandler: nil)
+                }
+            }
+        }
+        
         let clearNotificationsManager = ClearNotificationsManager(getNotificationIds: { completion in
             if #available(iOS 10.0, *) {
                 UNUserNotificationCenter.current().getDeliveredNotifications(completionHandler: { notifications in
@@ -1013,7 +1023,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }, getAvailableAlternateIcons: {
             if #available(iOS 10.3, *) {
                 var icons = [
-                    PresentationAppIcon(name: "BlueIcon", imageName: "BlueIcon", isDefault: buildConfig.isAppStoreBuild),
+                    PresentationAppIcon(name: "Mango4", imageName: "Mango4"),
+                    PresentationAppIcon(name: "Mango1", imageName: "Mango1"),
+                    PresentationAppIcon(name: "Mango2", imageName: "Mango2"),
+                    PresentationAppIcon(name: "Mango3", imageName: "Mango3"),
+                    PresentationAppIcon(name: "BlueIcon", imageName: "BlueIcon", isDefault: true),
                     PresentationAppIcon(name: "New2", imageName: "New2"),
                     PresentationAppIcon(name: "New1", imageName: "New1"),
                     PresentationAppIcon(name: "BlackIcon", imageName: "BlackIcon"),

@@ -339,6 +339,10 @@ alternate_icon_folders = [
     "Premium",
     "PremiumBlack",
     "PremiumTurbo",
+    "Mango1",
+    "Mango2",
+    "Mango3",
+    "Mango4",
 ]
 
 composer_icon_folders = ["Telegram"]
