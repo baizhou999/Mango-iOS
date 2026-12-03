@@ -376,6 +376,7 @@ private func mangoSettingsEntries(
     // 外观
     addHeader(.appearance, "外观")
     addSwitch(.appearance, "隐藏代理图标", settings.hideProxyIcon, \.hideProxyIcon)
+    addSwitch(.appearance, "隐藏底部导航栏文字", settings.hideTabBarTitles, \.hideTabBarTitles)
     addSwitch(.appearance, "禁用下拉搜索", settings.disablePullDownSearch, \.disablePullDownSearch)
     addText(.appearance, "输入栏文字", "输入要显示的提示文字", .inputBarText)
     addText(.appearance, "会话页标题", "输入左上角显示的文字", .dialogsTitleText)

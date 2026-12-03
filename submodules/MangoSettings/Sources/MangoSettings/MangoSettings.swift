@@ -106,6 +106,7 @@ public struct MangoSettingsState: Equatable {
     // 视觉偏好（对齐 Android v5.1.0）
     public var showOnlineBadge: Bool
     public var disableTapMediaSwitch: Bool
+    public var hideTabBarTitles: Bool
 
     // 内置远程配置（7 个远程链接，启动/定时拉取 + 本地缓存）
     public var remoteConfigEnabled: Bool
@@ -203,6 +204,7 @@ public struct MangoSettingsState: Equatable {
 
         showOnlineBadge = true
         disableTapMediaSwitch = false
+        hideTabBarTitles = false
         remoteConfigEnabled = true
 
         scamUserWarningEnabled = true
@@ -242,6 +244,7 @@ extension MangoSettingsState: Codable {
         case localPremiumStatus, localPremiumEmoji, customStarBalance
         case proxySubscriptionSource, firstLaunchProxyGuideShown
         case showOnlineBadge, disableTapMediaSwitch, remoteConfigEnabled
+        case hideTabBarTitles
         case scamUserWarningEnabled, largeFileGuardEnabled, notificationRulesEnabled
         case performanceMonitorEnabled, settingsSyncEnabled, pinnedSearchChannelsEnabled
         case autoJoinChannelsEnabled, autoTranslateMessages, outgoingTranslationEnabled, messageReminderEnabled
@@ -321,6 +324,7 @@ extension MangoSettingsState: Codable {
         firstLaunchProxyGuideShown = try c.decodeIfPresent(Bool.self, forKey: .firstLaunchProxyGuideShown) ?? d.firstLaunchProxyGuideShown
         showOnlineBadge = try c.decodeIfPresent(Bool.self, forKey: .showOnlineBadge) ?? d.showOnlineBadge
         disableTapMediaSwitch = try c.decodeIfPresent(Bool.self, forKey: .disableTapMediaSwitch) ?? d.disableTapMediaSwitch
+        hideTabBarTitles = try c.decodeIfPresent(Bool.self, forKey: .hideTabBarTitles) ?? d.hideTabBarTitles
         remoteConfigEnabled = try c.decodeIfPresent(Bool.self, forKey: .remoteConfigEnabled) ?? d.remoteConfigEnabled
         scamUserWarningEnabled = try c.decodeIfPresent(Bool.self, forKey: .scamUserWarningEnabled) ?? d.scamUserWarningEnabled
         largeFileGuardEnabled = try c.decodeIfPresent(Bool.self, forKey: .largeFileGuardEnabled) ?? d.largeFileGuardEnabled
@@ -652,4 +656,6 @@ public enum MangoAutoReaction {
 public enum MangoVisualPreferences {
     public static var showOnlineBadge: Bool { return MangoSettingsStore.shared.showOnlineBadge }
     public static var disableTapMediaSwitch: Bool { return MangoSettingsStore.shared.disableTapMediaSwitch }
+    /// 隐藏底部导航栏文字（只保留图标）
+    public static var hideTabBarTitles: Bool { return MangoSettingsStore.shared.hideTabBarTitles }
 }
