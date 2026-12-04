@@ -274,7 +274,7 @@ func infoItems(
             }
             
             // 芒果：按用户 ID 区间估算注册时间（仅个人账号）
-            if let registrationText = mangoEstimatedRegistrationTime(userId: user.id.id) {
+            if let registrationText = mangoEstimatedRegistrationTime(userId: user.id.toInt64()) {
                 items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemMangoRegistration, label: "注册时间", text: registrationText, textColor: .primary, action: nil, requestLayout: { _ in
                 }))
             }
