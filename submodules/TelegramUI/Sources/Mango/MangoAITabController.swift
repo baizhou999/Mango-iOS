@@ -101,7 +101,7 @@ private final class MangoAITabNode: ASDisplayNode {
 
 final class MangoAITabController: ViewController {
     private let context: AccountContext
-    private var didAttemptOpen = false
+    private var isOpening = false
 
     init(context: AccountContext) {
         self.context = context
@@ -141,10 +141,8 @@ final class MangoAITabController: ViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        if !self.didAttemptOpen {
-            self.didAttemptOpen = true
-            self.openBotChat()
-        }
+        // 每次点到底部「AI」都直接进入机器人会话
+        self.openBotChat()
     }
 
     private var rootNavigationController: NavigationController? {
@@ -159,6 +157,10 @@ final class MangoAITabController: ViewController {
     }
 
     private func openBotChat() {
+        if self.isOpening {
+            return
+        }
+        self.isOpening = true
         self.setStatus("正在打开 @mangguoaibot …")
 
         let peerSignal: Signal<EnginePeer?, NoError> = self.context.engine.peers.resolvePeerByName(name: "mangguoaibot", referrer: nil)
@@ -179,6 +181,7 @@ final class MangoAITabController: ViewController {
             guard let strongSelf = self else {
                 return
             }
+            strongSelf.isOpening = false
             guard let peer = peer, let navigationController = strongSelf.rootNavigationController else {
                 strongSelf.setStatus("打开失败，请先连接网络后点下方按钮重试")
                 return
