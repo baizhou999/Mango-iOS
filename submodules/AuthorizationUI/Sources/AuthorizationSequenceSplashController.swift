@@ -32,7 +32,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
     private let activateLocalizationDisposable = MetaDisposable()
     private var isActivatingLocalization = false
     private var didPressNext = false
-    private var activationFallbackTimer: Timer?
+    private var activationFallbackTimer: Foundation.Timer?
     
     private let startButton: SolidRoundedButtonNode
     
@@ -256,7 +256,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
 
             // 兜底：语言包下载卡住（例如首次启动还没有网络）时也必须能进入登录流程
             strongSelf.activationFallbackTimer?.invalidate()
-            strongSelf.activationFallbackTimer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false, block: { [weak self] _ in
+            strongSelf.activationFallbackTimer = Foundation.Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false, block: { [weak self] _ in
                 guard let strongSelf = self else {
                     return
                 }

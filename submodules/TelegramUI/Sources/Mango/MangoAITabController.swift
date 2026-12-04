@@ -6,6 +6,7 @@ import TelegramCore
 import AccountContext
 import TelegramPresentationData
 import ChatListUI
+import TabBarUI
 
 // MARK: - 底部导航「AI」标签
 //
