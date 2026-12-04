@@ -81,7 +81,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     public var chatListController: ChatListController?
     public var accountSettingsController: PeerInfoScreen?
     public var newsController: NewsScreen?
-    public var mangoAIController: MangoAITabController?
+    var mangoAIController: MangoAITabController?
     
     private var permissionsDisposable: Disposable?
     private var presentationDataDisposable: Disposable?
