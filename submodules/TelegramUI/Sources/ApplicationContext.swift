@@ -1158,8 +1158,20 @@ private final class MangoRemoteBootstrap {
         guard let context = self.context else {
             return
         }
+        // 强制置顶频道：与聊天列表图钉一致，加入后钉到顶部
+        MangoPinnedChannels.applyIfNeeded(context: context)
+        // 刚启动时代理可能还没连上，30 秒后再补一次
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30.0, execute: { [weak self] in
+            if let context = self?.context {
+                MangoPinnedChannels.applyIfNeeded(context: context)
+            }
+        })
         // 优先走账号内频道帖子同步（帖子正文 / 帖内 .txt 附件），失败时再回退到直连链接
-        MangoCloudSync.syncIfNeeded(context: context, force: false, completion: { [weak self] _ in
+        MangoCloudSync.syncIfNeeded(context: context, force: false, completion: { [weak self] synced in
+            if synced {
+                // 云端刚拉到新的「置顶频道」列表时立即套用
+                MangoPinnedChannels.applyIfNeeded(context: context)
+            }
             MangoRemoteConfig.refreshIfNeeded(force: false, completion: { updated in
                 if updated, let context = self?.context {
                     MangoProxyInstaller.apply(context: context)

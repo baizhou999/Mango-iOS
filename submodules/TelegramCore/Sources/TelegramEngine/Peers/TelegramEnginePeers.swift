@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSignalKit
 import Postbox
+import MangoSettings
 internal import TelegramApi
 
 public enum AddressNameValidationStatus: Equatable {
@@ -1659,6 +1660,10 @@ public extension TelegramEngine {
         }
         
         public func requestGlobalRecommendedChannelsIfNeeded() -> Signal<Never, NoError> {
+            // 芒果：广告屏蔽开启时不再请求赞助商置顶频道
+            if MangoAdBlock.shouldHideSponsored {
+                return .complete()
+            }
             return _internal_requestRecommendedChannels(account: self.account, peerId: nil, forceUpdate: false)
         }
         

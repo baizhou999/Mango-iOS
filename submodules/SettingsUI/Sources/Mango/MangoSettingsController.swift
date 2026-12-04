@@ -405,6 +405,7 @@ private func mangoSettingsEntries(
 
     // 独立模块
     addHeader(.modules, "独立模块")
+    addSwitch(.modules, "隐藏赞助商置顶频道", settings.adBlockEnabled, \.adBlockEnabled)
     addSwitch(.modules, "诈骗用户警告", settings.scamUserWarningEnabled, \.scamUserWarningEnabled)
     addSwitch(.modules, "大文件保护", settings.largeFileGuardEnabled, \.largeFileGuardEnabled)
     addSwitch(.modules, "通知规则", settings.notificationRulesEnabled, \.notificationRulesEnabled)

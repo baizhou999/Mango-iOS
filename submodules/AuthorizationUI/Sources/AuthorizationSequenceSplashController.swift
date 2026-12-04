@@ -30,6 +30,9 @@ public final class AuthorizationSequenceSplashController: ViewController {
     
     private let suggestedLocalization = Promise<SuggestedLocalizationInfo?>()
     private let activateLocalizationDisposable = MetaDisposable()
+    private var isActivatingLocalization = false
+    private var didPressNext = false
+    private var activationFallbackTimer: Timer?
     
     private let startButton: SolidRoundedButtonNode
     
@@ -111,6 +114,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
     
     deinit {
         self.activateLocalizationDisposable.dispose()
+        self.activationFallbackTimer?.invalidate()
     }
     
     public override func loadDisplayNode() {
@@ -213,6 +217,12 @@ public final class AuthorizationSequenceSplashController: ViewController {
     }
     
     private func activateLocalization(_ code: String) {
+        // 防重复点击：语言包下载无论成功或失败，都必须能进入登录流程
+        if self.isActivatingLocalization {
+            return
+        }
+        self.isActivatingLocalization = true
+
         let currentCode = self.accountManager.transaction { transaction -> String in
             if let current = transaction.getSharedData(SharedDataKeys.localizationSettings)?.get(LocalizationSettings.self) {
                 return current.primaryComponent.languageCode
@@ -243,6 +253,18 @@ public final class AuthorizationSequenceSplashController: ViewController {
             
             strongSelf.controller.isEnabled = false
             strongSelf.startButton.alpha = 0.6
+
+            // 兜底：语言包下载卡住（例如首次启动还没有网络）时也必须能进入登录流程
+            strongSelf.activationFallbackTimer?.invalidate()
+            strongSelf.activationFallbackTimer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: false, block: { [weak self] _ in
+                guard let strongSelf = self else {
+                    return
+                }
+                strongSelf.controller.isEnabled = true
+                strongSelf.startButton.alpha = 1.0
+                strongSelf.pressNext(strings: nil)
+            })
+
             let accountManager = strongSelf.accountManager
             
             strongSelf.activateLocalizationDisposable.set(TelegramEngineUnauthorized(account: strongSelf.account).localization.downloadAndApplyLocalization(accountManager: accountManager, languageCode: code).start(error: { _ in
@@ -276,8 +298,15 @@ public final class AuthorizationSequenceSplashController: ViewController {
     }
     
     private func pressNext(strings: PresentationStrings?) {
-        if let navigationController = self.navigationController, navigationController.viewControllers.last === self {
-            self.nextPressed?(strings)
+        guard !self.didPressNext else {
+            return
         }
+        guard let navigationController = self.navigationController, navigationController.viewControllers.last === self else {
+            return
+        }
+        self.didPressNext = true
+        self.activationFallbackTimer?.invalidate()
+        self.activationFallbackTimer = nil
+        self.nextPressed?(strings)
     }
 }

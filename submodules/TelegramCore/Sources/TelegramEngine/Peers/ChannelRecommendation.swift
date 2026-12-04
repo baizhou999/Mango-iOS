@@ -3,6 +3,7 @@ import Postbox
 import SwiftSignalKit
 internal import TelegramApi
 import MtProtoKit
+import MangoSettings
 
 final class CachedRecommendedChannels: Codable {
     public let peerIds: [EnginePeer.Id]
@@ -237,6 +238,10 @@ func _internal_recommendedAppPeerIds(account: Account) -> Signal<[EnginePeer.Id]
 }
 
 func _internal_recommendedChannels(account: Account, peerId: EnginePeer.Id?) -> Signal<RecommendedChannels?, NoError> {
+    // 芒果：广告屏蔽开启时隐藏“赞助商置顶频道”（推荐频道）区块
+    if MangoAdBlock.shouldHideSponsored {
+        return .single(nil)
+    }
     let key = PostboxViewKey.cachedItem(entryId(peerId: peerId))
     return account.postbox.combinedView(keys: [key])
     |> mapToSignal { views -> Signal<RecommendedChannels?, NoError> in

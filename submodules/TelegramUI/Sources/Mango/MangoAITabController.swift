@@ -5,6 +5,7 @@ import SwiftSignalKit
 import TelegramCore
 import AccountContext
 import TelegramPresentationData
+import ChatListUI
 
 // MARK: - 底部导航「AI」标签
 //
@@ -46,16 +47,14 @@ private final class MangoAITabNode: ASDisplayNode {
     override init() {
         super.init()
 
-        self.backgroundColor = .clear
+        self.backgroundColor = .white
 
         self.titleLabel.text = "芒果 AI 助手"
         self.titleLabel.font = UIFont.boldSystemFont(ofSize: 20.0)
-        self.titleLabel.textColor = .label
         self.titleLabel.textAlignment = .center
 
         self.subtitleLabel.text = "正在打开 @mangguoaibot …"
         self.subtitleLabel.font = UIFont.systemFont(ofSize: 14.0)
-        self.subtitleLabel.textColor = .secondaryLabel
         self.subtitleLabel.textAlignment = .center
         self.subtitleLabel.numberOfLines = 0
 
@@ -76,8 +75,19 @@ private final class MangoAITabNode: ASDisplayNode {
         self.openAction?()
     }
 
+    func updateTheme(_ theme: PresentationTheme) {
+        self.backgroundColor = theme.list.plainBackgroundColor
+        self.titleLabel.textColor = theme.list.itemPrimaryTextColor
+        self.subtitleLabel.textColor = theme.list.itemSecondaryTextColor
+        self.actionButton.tintColor = theme.list.itemAccentColor
+    }
+
+    func updateStatus(_ text: String) {
+        self.subtitleLabel.text = text
+    }
+
     func updateLayout(size: CGSize, bottomInset: CGFloat) {
-        let contentWidth = size.width - 64.0
+        let contentWidth = max(0.0, size.width - 64.0)
         let titleSize = self.titleLabel.sizeThatFits(CGSize(width: contentWidth, height: .greatestFiniteMagnitude))
         let subtitleSize = self.subtitleLabel.sizeThatFits(CGSize(width: contentWidth, height: .greatestFiniteMagnitude))
         let totalHeight = titleSize.height + 10.0 + subtitleSize.height + 24.0 + 44.0
@@ -112,6 +122,7 @@ final class MangoAITabController: ViewController {
 
     override func loadDisplayNode() {
         let node = MangoAITabNode()
+        node.updateTheme(self.context.sharedContext.currentPresentationData.with { $0 }.theme)
         node.openAction = { [weak self] in
             self?.openBotChat()
         }
@@ -136,17 +147,45 @@ final class MangoAITabController: ViewController {
         }
     }
 
-    private func openBotChat() {
-        let _ = (self.context.engine.peers.resolvePeerByName(name: "mangguoaibot", referrer: nil)
-        |> mapToSignal { result -> Signal<EnginePeer?, NoError> in
-            guard case let .result(peer) = result else {
-                return .complete()
-            }
-            return .single(peer)
+    private var rootNavigationController: NavigationController? {
+        if let navigationController = self.navigationController as? NavigationController {
+            return navigationController
         }
+        return (self.parent as? TabBarControllerImpl)?.navigationController as? NavigationController
+    }
+
+    private func setStatus(_ text: String) {
+        (self.displayNode as? MangoAITabNode)?.updateStatus(text)
+    }
+
+    private func openBotChat() {
+        self.setStatus("正在打开 @mangguoaibot …")
+
+        let peerSignal: Signal<EnginePeer?, NoError> = self.context.engine.peers.resolvePeerByName(name: "mangguoaibot", referrer: nil)
+        |> map { result -> EnginePeer? in
+            if case let .result(peer) = result {
+                return peer
+            }
+            return nil
+        }
+        |> filter { $0 != nil }
+        |> map { $0! }
+        |> map { Optional($0) }
+
+        let _ = (peerSignal
+        |> timeout(12.0, queue: Queue.mainQueue(), alternate: .single(nil))
+        |> take(1)
         |> deliverOnMainQueue).start(next: { [weak self] peer in
-            guard let strongSelf = self, let peer = peer, let navigationController = strongSelf.navigationController as? NavigationController else {
+            guard let strongSelf = self else {
                 return
+            }
+            guard let peer = peer, let navigationController = strongSelf.rootNavigationController else {
+                strongSelf.setStatus("打开失败，请先连接网络后点下方按钮重试")
+                return
+            }
+            // AI 标签相当于快捷入口：打开会话后把底部导航切回聊天列表，返回时不会停在占位页
+            if let tabBarController = strongSelf.parent as? TabBarControllerImpl, let chatListIndex = tabBarController.controllers.firstIndex(where: { $0 is ChatListController }) {
+                tabBarController.selectedIndex = chatListIndex
             }
             strongSelf.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: strongSelf.context, chatLocation: .peer(peer), keepStack: .always))
         })
