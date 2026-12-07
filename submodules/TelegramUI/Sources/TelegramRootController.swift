@@ -224,9 +224,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             controllers.append(newsController)
         }
         
-        // 芒果：底部导航内置 AI 标签，点击直接进入 @mangguoaibot 私聊
+        // 芒果：底部导航内置 AI 标签，点击直接进入 @mangguoaibot 私聊（固定在最左侧）
         let mangoAIController = MangoAITabController(context: self.context)
-        controllers.append(mangoAIController)
+        controllers.insert(mangoAIController, at: 0)
         
         var restoreSettignsController: (ViewController & SettingsController)?
         if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
@@ -265,6 +265,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             return
         }
         var controllers: [ViewController] = []
+        if let mangoAIController = self.mangoAIController {
+            controllers.append(mangoAIController)
+        }
         controllers.append(self.contactsController!)
         if showCallsTab {
             controllers.append(self.callListController!)
@@ -272,9 +275,6 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         controllers.append(self.chatListController!)
         if showNewsTab, let newsController = self.newsController {
             controllers.append(newsController)
-        }
-        if let mangoAIController = self.mangoAIController, !controllers.contains(where: { $0 === mangoAIController }) {
-            controllers.append(mangoAIController)
         }
         controllers.append(self.accountSettingsController!)
 

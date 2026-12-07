@@ -463,6 +463,9 @@ extension ChatControllerImpl {
             }
         }
 
+        items.append(.separator)
+        items.append(mangoAddToFolderContextMenuItem(context: self.context, peerId: peerId, strings: strings))
+
         let presentationData = self.presentationData
         
         let contextController = makeContextController(presentationData: presentationData, source: .reference(HeaderContextReferenceContentSource(controller: self, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: gesture)

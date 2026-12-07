@@ -3950,6 +3950,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 })))
             }
 
+            items.append(.separator)
+            items.append(mangoAddToFolderContextMenuItem(context: context, peerId: peerId, strings: strings))
+            
             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
             let contextController = makeContextController(presentationData: presentationData, source: .reference(HeaderContextReferenceContentSource(controller: sourceController, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: gesture)
             sourceController.presentInGlobalOverlay(contextController)

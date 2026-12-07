@@ -41,6 +41,8 @@ private enum MangoSettingsAction {
     case showAnnouncement
     case showProxyList
     case applyBuiltinProxy
+    case editDownloadSpeed
+    case editUploadSpeed
 }
 
 private final class MangoSettingsControllerArguments {
@@ -339,8 +341,8 @@ private func mangoSettingsEntries(
     addHeader(.media, "媒体")
     addSwitch(.media, "视频默认静音", settings.keepVideoMuted, \.keepVideoMuted)
     addSwitch(.media, "隐藏贴纸时间", settings.hideStickerTime, \.hideStickerTime)
-    addText(.media, "下载速度", "留空为正常（1 倍）", .downloadSpeedBoost)
-    addText(.media, "上传速度", "留空为正常（1 倍）", .uploadSpeedBoost)
+    addAction(.media, "下载加速：\(min(50, max(1, settings.downloadSpeedBoost))) 倍（点击调节）", .editDownloadSpeed)
+    addAction(.media, "上传加速：\(min(50, max(1, settings.uploadSpeedBoost))) 倍（点击调节）", .editUploadSpeed)
     addText(.media, "自定义下载路径", "输入文件夹完整路径", .customDownloadPath)
     addText(.media, "表情包显示大小", "百分比，默认 100", .stickerMessageSize)
     addText(.media, "文字显示大小", "字号，留空为默认", .messageTextSize)
@@ -457,6 +459,10 @@ public func mangoSettingsController(context: AccountContext) -> ViewController {
                 presentUndoImpl?(.info(title: nil, text: "缓存清理已开始", timeout: nil, customUndoText: nil))
             case .openProxySettings:
                 pushImpl?(proxySettingsController(context: context))
+            case .editDownloadSpeed:
+                pushImpl?(mangoSpeedBoostController(context: context, isDownload: true))
+            case .editUploadSpeed:
+                pushImpl?(mangoSpeedBoostController(context: context, isDownload: false))
             case .confirmAutoReaction:
                 let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                 let controller = textAlertController(context: context, title: "开启自动表情回应", text: "开启后会自动为你收到的消息添加表情回应，可分别控制频道、群组、私聊范围。", actions: [

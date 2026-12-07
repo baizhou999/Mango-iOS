@@ -1175,6 +1175,8 @@ private final class MangoRemoteBootstrap {
             MangoRemoteConfig.refreshIfNeeded(force: false, completion: { updated in
                 if updated, let context = self?.context {
                     MangoProxyInstaller.apply(context: context)
+                    // 远程配置刚拉到（含「置顶频道」）时强制立即套用置顶
+                    MangoPinnedChannels.applyIfNeeded(context: context, force: true)
                 }
                 self?.presentPendingAnnouncement()
             })

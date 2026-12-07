@@ -457,8 +457,21 @@ public enum MangoAntiRecall {
     }
 }
 
-// MARK: - 广告屏蔽
+// MARK: - 本地会员状态表情
 
+public enum MangoLocalPremium {
+    /// 本地会员开启且填写了状态表情时返回该表情（即使账号没有真实会员也照常显示）
+    public static var emoji: String? {
+        let settings = MangoSettingsStore.shared
+        guard settings.localPremiumStatus else {
+            return nil
+        }
+        let trimmed = settings.localPremiumEmoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+// MARK: - 广告屏蔽
 public enum MangoAdBlock {
     /// 是否隐藏“赞助商置顶频道”等广告推荐位
     public static var shouldHideSponsored: Bool {

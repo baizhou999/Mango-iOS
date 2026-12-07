@@ -28,6 +28,7 @@ import MultiAnimationRenderer
 import ComponentDisplayAdapters
 import ChatTitleView
 import AppBundle
+import MangoSettings
 import AvatarVideoNode
 import PeerInfoVisualMediaPaneNode
 import AvatarStoryIndicatorComponent
@@ -532,6 +533,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         case fake
         case scam
         case emojiStatus(PeerEmojiStatus)
+        /// 芒果：本地会员状态表情（无真实会员也显示）
+        case textEmoji(String)
     }
     
     private var currentCredibilityIcon: CredibilityIcon?
@@ -670,6 +673,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 credibilityIcon = .scam
             } else if let emojiStatus = peer.emojiStatus {
                 statusIcon = .emojiStatus(emojiStatus)
+            } else if peer.id == self.context.account.peerId, let localEmoji = MangoLocalPremium.emoji {
+                // 芒果：本地会员状态表情，没有真实会员也照常显示在昵称右侧
+                statusIcon = .textEmoji(localEmoji)
             } else if peer.isPremium && !premiumConfiguration.isPremiumDisabled && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
                 credibilityIcon = .premium
             } else {
@@ -974,6 +980,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             case .scam:
                 emojiRegularStatusContent = .text(color: presentationData.theme.chat.message.incoming.scamColor, string: presentationData.strings.Message_ScamAccount.uppercased())
                 emojiExpandedStatusContent = emojiRegularStatusContent
+            case .textEmoji:
+                emojiRegularStatusContent = .none
+                emojiExpandedStatusContent = .none
             case let .emojiStatus(emojiStatus):
                 currentEmojiStatus = emojiStatus
                 emojiRegularStatusContent = .animation(content: .customEmoji(fileId: emojiStatus.fileId), size: CGSize(width: 80.0, height: 80.0), placeholderColor: presentationData.theme.list.mediaPlaceholderColor, themeColor: navigationContentsAccentColor, loopMode: .forever)
@@ -1047,6 +1056,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                     particleColor = UIColor.white
                     uniqueGiftSlug = slug
                 }
+            case let .textEmoji(value):
+                emojiRegularStatusContent = .text(color: navigationContentsAccentColor, string: value)
+                emojiExpandedStatusContent = .text(color: navigationContentsAccentColor, string: value)
             default:
                 emojiRegularStatusContent = .none
                 emojiExpandedStatusContent = .none

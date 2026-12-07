@@ -1060,3 +1060,47 @@ private func openCustomMute(context: AccountContext, peerId: EnginePeer.Id, thre
     baseController.view.endEditing(true)
     baseController.present(controller, in: .window(.root))
 }
+
+// MARK: - 芒果：聊天右上角「添加至文件夹」
+// 账号 / 机器人 / 频道 / 群聊的「⋯」菜单统一入口，点击后列出当前可加入的文件夹。
+
+public func mangoAddToFolderContextMenuItem(context: AccountContext, peerId: EnginePeer.Id, strings: PresentationStrings) -> ContextMenuItem {
+    return .action(ContextMenuActionItem(text: strings.ChatList_Context_AddToFolder, icon: { theme in
+        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Folder"), color: theme.contextMenu.primaryColor)
+    }, action: { c, _ in
+        let _ = (context.engine.peers.currentChatListFilters()
+        |> take(1)
+        |> deliverOnMainQueue).startStandalone(next: { filters in
+            var updatedItems: [ContextMenuItem] = []
+            for filter in filters {
+                guard case let .filter(filterId, title, _, data) = filter else {
+                    continue
+                }
+                var probe = data
+                if !probe.addIncludePeer(peerId: peerId) {
+                    continue
+                }
+                updatedItems.append(.action(ContextMenuActionItem(text: title.text, entities: title.entities, enableEntityAnimations: title.enableAnimations, icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/List"), color: theme.contextMenu.primaryColor)
+                }, action: { _, f in
+                    f(.default)
+                    let _ = context.engine.peers.updateChatListFiltersInteractively { current in
+                        var current = current
+                        for i in 0 ..< current.count {
+                            if current[i].id == filterId, case let .filter(id, title, emoticon, data) = current[i] {
+                                var updatedData = data
+                                let _ = updatedData.addIncludePeer(peerId: peerId)
+                                current[i] = .filter(id: id, title: title, emoticon: emoticon, data: updatedData)
+                                break
+                            }
+                        }
+                        return current
+                    }.startStandalone()
+                })))
+            }
+            if !updatedItems.isEmpty {
+                c?.setItems(.single(ContextController.Items(content: .list(updatedItems))), minHeight: nil, animated: true)
+            }
+        })
+    }))
+}

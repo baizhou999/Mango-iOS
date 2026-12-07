@@ -468,6 +468,13 @@ public final class TabBarComponent: Component {
             self.tabSelectionRecognizer = tabSelectionRecognizer
             self.contextGestureContainerView.addGestureRecognizer(tabSelectionRecognizer)
             
+            // 芒果：长按导航栏图标切换「隐藏导航栏文字」
+            let titlesLongPressRecognizer = UILongPressGestureRecognizer(target: self, action: #selector(self.onTitlesLongPress(_:)))
+            titlesLongPressRecognizer.minimumPressDuration = 0.45
+            titlesLongPressRecognizer.cancelsTouchesInView = false
+            titlesLongPressRecognizer.delegate = self
+            self.addGestureRecognizer(titlesLongPressRecognizer)
+            
             self.contextGestureContainerView.shouldBegin = { [weak self] point in
                 guard let self, let component = self.component else {
                     return false
@@ -662,6 +669,41 @@ public final class TabBarComponent: Component {
                 frames.append(itemView.frame)
             }
             return tabBarItemIndex(at: point, axis: component.axis, itemFrames: frames).map { ids[$0] }
+        }
+        
+        /// 点的位置是否落在某个导航图标上（用于长按手势命中判断）
+        private func itemId(atLocation location: CGPoint) -> AnyHashable? {
+            guard let component = self.component else {
+                return nil
+            }
+            for item in component.items {
+                guard let itemView = self.itemViews[item.id]?.view, let containerView = itemView.superview else {
+                    continue
+                }
+                let localPoint = containerView.convert(location, from: self)
+                if itemView.frame.contains(localPoint) {
+                    return item.id
+                }
+            }
+            return nil
+        }
+        
+        @objc private func onTitlesLongPress(_ recognizer: UILongPressGestureRecognizer) {
+            guard recognizer.state == .began else {
+                return
+            }
+            let location = recognizer.location(in: self)
+            guard let itemId = self.itemId(atLocation: location), let component = self.component else {
+                return
+            }
+            // 已经有长按菜单的图标（如标签编辑）不处理
+            if let item = component.items.first(where: { $0.id == itemId }), item.contextAction != nil {
+                return
+            }
+            MangoSettingsStore.update { state in
+                state.hideTabBarTitles = !state.hideTabBarTitles
+            }
+            self.state?.updated(transition: .immediate, isLocal: true)
         }
         
         public override func didMoveToWindow() {

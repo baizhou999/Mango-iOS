@@ -13,6 +13,34 @@ public enum TogglePeerChatPinnedResult {
     case limitExceeded(count: Int, limit: Int)
 }
 
+/// 云端「强制置顶频道」列表里的频道：置顶后用户无法取消，且不受置顶数量上限约束
+private func isMangoForcedPinnedPeer(transaction: Transaction, peerId: PeerId) -> Bool {
+    let channels = MangoRemoteConfig.pinnedChannels
+    guard !channels.isEmpty else {
+        return false
+    }
+    guard let peer = transaction.getPeer(peerId) else {
+        return false
+    }
+    var names: [String] = []
+    if let channel = peer as? TelegramChannel {
+        if let username = channel.username {
+            names.append(username.lowercased())
+        }
+        for username in channel.usernames {
+            names.append(username.username.lowercased())
+        }
+    } else if let user = peer as? TelegramUser {
+        if let username = user.username {
+            names.append(username.lowercased())
+        }
+        for username in user.usernames {
+            names.append(username.username.lowercased())
+        }
+    }
+    return names.contains(where: { channels.contains($0) })
+}
+
 func _internal_toggleItemPinned(postbox: Postbox, accountPeerId: PeerId, location: TogglePeerChatPinnedLocation, itemId: PinnedItemId) -> Signal<TogglePeerChatPinnedResult, NoError> {
     return postbox.transaction { transaction -> TogglePeerChatPinnedResult in
         let isPremium = transaction.getPeer(accountPeerId)?.isPremium ?? false
@@ -23,6 +51,16 @@ func _internal_toggleItemPinned(postbox: Postbox, accountPeerId: PeerId, locatio
         switch location {
         case let .group(groupId):
             var itemIds = transaction.getPinnedItemIds(groupId: groupId)
+            if case let .peer(peerId) = itemId, isMangoForcedPinnedPeer(transaction: transaction, peerId: peerId) {
+                if itemIds.contains(itemId) {
+                    // 强制置顶频道不允许取消置顶
+                    return .done
+                }
+                itemIds.insert(itemId, at: 0)
+                addSynchronizePinnedChatsOperation(transaction: transaction, groupId: groupId)
+                transaction.setPinnedItemIds(groupId: groupId, itemIds: itemIds)
+                return .done
+            }
             if itemIds.firstIndex(of: itemId) == nil {
                 switch itemId {
                 case let .peer(peerId):

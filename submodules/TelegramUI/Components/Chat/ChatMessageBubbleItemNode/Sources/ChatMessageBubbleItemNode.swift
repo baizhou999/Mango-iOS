@@ -2963,7 +2963,19 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     return peer.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)
                 })
                 forwardSource = resolvedForwardInfo.source
-                forwardAuthorSignature = resolvedForwardInfo.authorSignature
+                // 芒果：转发消息显示原转发时间
+                var forwardAuthorSignatureValue = resolvedForwardInfo.authorSignature
+                if forwardInfo.date > 0 {
+                    let forwardDateString = stringForFullDate(timestamp: forwardInfo.date, strings: item.presentationData.strings, dateTimeFormat: item.presentationData.dateTimeFormat)
+                    if !forwardDateString.isEmpty {
+                        if let signature = forwardAuthorSignatureValue, !signature.isEmpty {
+                            forwardAuthorSignatureValue = "\(signature) · \(forwardDateString)"
+                        } else {
+                            forwardAuthorSignatureValue = forwardDateString
+                        }
+                    }
+                }
+                forwardAuthorSignature = forwardAuthorSignatureValue
                 let sizeAndApply = forwardInfoLayout(item.context, item.presentationData, item.presentationData.strings, .bubble(incoming: incoming), forwardSource, forwardAuthorSignature, forwardInlineBotNameString, forwardPsaType, nil, CGSize(width: maximumNodeWidth - layoutConstants.text.bubbleInsets.left - layoutConstants.text.bubbleInsets.right, height: CGFloat.greatestFiniteMagnitude))
                 forwardInfoSizeApply = (sizeAndApply.0, { width in sizeAndApply.1(width) })
                 

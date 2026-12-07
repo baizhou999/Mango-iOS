@@ -13,7 +13,7 @@ import MangoSettings
 enum MangoPinnedChannels {
     private static let appliedSignatureKey = "mango.pinned.channels.signature"
     private static let appliedTimeKey = "mango.pinned.channels.time"
-    private static let retryInterval: Double = 30.0 * 60.0
+    private static let retryInterval: Double = 5.0 * 60.0
 
     private static var isApplying = false
 

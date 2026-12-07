@@ -42,6 +42,7 @@ swift_library(
         "//submodules/Components/ComponentDisplayAdapters",
         "//submodules/ComponentFlow",
         "//submodules/ContextUI",
+        "//submodules/MangoSettings",
         "//submodules/PeerInfoUI/CreateExternalMediaStreamScreen",
         "//submodules/DeviceAccess",
         "//submodules/Display",
