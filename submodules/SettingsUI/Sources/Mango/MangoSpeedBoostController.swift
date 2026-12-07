@@ -63,7 +63,7 @@ final class MangoSpeedBoostController: ViewController {
         self.slider.maximumValue = 50.0
         self.slider.value = Float(self.value)
         self.slider.isContinuous = true
-        self.slider.addTarget(self, action: #selector(self.sliderChanged), forControlEvents: .valueChanged)
+        self.slider.addTarget(self, action: #selector(self.sliderChanged), for: .valueChanged)
 
         self.view.addSubview(self.titleLabel)
         self.view.addSubview(self.valueLabel)
