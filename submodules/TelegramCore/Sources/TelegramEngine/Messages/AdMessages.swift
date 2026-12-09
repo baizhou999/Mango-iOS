@@ -452,7 +452,7 @@ private class AdMessagesHistoryContextImpl {
 
         self.stateValue = State(interPostInterval: nil, messages: [])
 
-        if messageId == nil {
+        if messageId == nil && !MangoCustomAds.isEnabled {
             self.state.set(CachedState.getCached(postbox: account.postbox, peerId: peerId)
             |> mapToSignal { cachedState -> Signal<State, NoError> in
                 if let cachedState = cachedState, cachedState.timestamp >= Int32(Date().timeIntervalSince1970) - 5 * 60 {
@@ -488,11 +488,50 @@ private class AdMessagesHistoryContextImpl {
         let account = self.account
         let messageId = self.messageId
         
-        let signal: Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> = account.postbox.transaction { transaction -> Api.InputPeer? in
-            return transaction.getPeer(peerId).flatMap(apiInputPeer)
+        let signal: Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> = account.postbox.transaction { transaction -> (surface: MangoCustomAds.Surface, inputPeer: Api.InputPeer?) in
+            let surface: MangoCustomAds.Surface
+            if let peer = transaction.getPeer(peerId) {
+                switch EnginePeer(peer) {
+                case .channel, .legacyGroup, .community:
+                    surface = .channel
+                default:
+                    surface = .chat
+                }
+            } else {
+                surface = .chat
+            }
+            return (surface, transaction.getPeer(peerId).flatMap(apiInputPeer))
         }
-        |> mapToSignal { inputPeer -> Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> in
-            guard let inputPeer else {
+        |> mapToSignal { value -> Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> in
+            // 芒果：用自有广告替换 Telegram 内置赞助广告（每 30 分钟最多一次）
+            if let customAd = MangoCustomAds.takeAd(surface: value.surface) {
+                return account.postbox.transaction { transaction -> (interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]) in
+                    let cachedMessage = CachedMessage(
+                        opaqueId: customAd.opaqueId,
+                        messageType: .sponsored,
+                        title: customAd.title,
+                        text: customAd.text,
+                        textEntities: [],
+                        media: [],
+                        contentMedia: [],
+                        color: nil,
+                        backgroundEmojiId: nil,
+                        url: customAd.url,
+                        buttonText: customAd.buttonText,
+                        sponsorInfo: nil,
+                        additionalInfo: nil,
+                        canReport: false,
+                        minDisplayDuration: nil,
+                        maxDisplayDuration: nil
+                    )
+                    var messages: [Message] = []
+                    if let message = cachedMessage.toMessage(peerId: peerId, transaction: transaction) {
+                        messages.append(message)
+                    }
+                    return (nil, nil, nil, messages)
+                }
+            }
+            guard let inputPeer = value.inputPeer else {
                 return .single((nil, nil, nil, []))
             }
             var flags: Int32 = 0
@@ -591,6 +630,9 @@ private class AdMessagesHistoryContextImpl {
     }
 
     func markAsSeen(opaqueId: Data) {
+        if MangoCustomAds.isCustomAd(opaqueId: opaqueId) {
+            return
+        }
         let signal: Signal<Never, NoError> = self.account.network.request(Api.functions.messages.viewSponsoredMessage(randomId: Buffer(data: opaqueId)))
         |> `catch` { _ -> Signal<Api.Bool, NoError> in
             return .single(.boolFalse)
@@ -600,6 +642,9 @@ private class AdMessagesHistoryContextImpl {
     }
     
     func markAction(opaqueId: Data, media: Bool, fullscreen: Bool) {
+        if MangoCustomAds.isCustomAd(opaqueId: opaqueId) {
+            return
+        }
         _internal_markAdAction(account: self.account, opaqueId: opaqueId, media: media, fullscreen: fullscreen)
     }
     
@@ -650,7 +695,13 @@ public class AdMessagesHistoryContext {
                 let stateDisposable = impl.state.get().start(next: { state in
                     let visibleMessages: [Message]
                     if hideAds {
-                        visibleMessages = []
+                        // 芒果：自定义广告不受「隐藏赞助广告」影响，只保留芒果自有广告
+                        visibleMessages = state.messages.filter { message in
+                            guard let adAttribute = message.adAttribute else {
+                                return false
+                            }
+                            return MangoCustomAds.isCustomAd(opaqueId: adAttribute.opaqueId)
+                        }
                     } else {
                         // 内置广告链接屏蔽词命中（白名单频道除外）
                         visibleMessages = state.messages.filter { message in
