@@ -452,60 +452,25 @@ private class AdMessagesHistoryContextImpl {
 
         self.stateValue = State(interPostInterval: nil, messages: [])
 
-        if messageId == nil && !MangoCustomAds.isEnabled {
-            self.state.set(CachedState.getCached(postbox: account.postbox, peerId: peerId)
-            |> mapToSignal { cachedState -> Signal<State, NoError> in
-                if let cachedState = cachedState, cachedState.timestamp >= Int32(Date().timeIntervalSince1970) - 5 * 60 {
-                    return account.postbox.transaction { transaction -> State in
-                        return State(interPostInterval: cachedState.interPostInterval, messages: cachedState.messages.compactMap { message -> Message? in
-                            return message.toMessage(peerId: peerId, transaction: transaction)
-                        })
+        if messageId == nil {
+            if MangoCustomAds.isEnabled {
+                // 芒果：用自有广告替换官方赞助广告（频道/群组与私聊各一套，30 分钟最多一次）
+                let adPeerId = self.peerId
+                self.state.set(account.postbox.transaction { transaction -> State in
+                    let surface: MangoCustomAds.Surface
+                    if let peer = transaction.getPeer(adPeerId) {
+                        switch EnginePeer(peer) {
+                        case .channel, .legacyGroup, .community:
+                            surface = .channel
+                        default:
+                            surface = .chat
+                        }
+                    } else {
+                        surface = .chat
                     }
-                } else {
-                    return .single(State(interPostInterval: nil, messages: []))
-                }
-            })
-        }
-
-        if !activateManually {
-            self.activate()
-        }
-    }
-    
-    deinit {
-        self.disposable.dispose()
-        self.maskAsSeenDisposables.dispose()
-    }
-    
-    func activate() {
-        if self.isActivated {
-            return
-        }
-        self.isActivated = true
-        
-        let peerId = self.peerId
-        let accountPeerId = self.account.peerId
-        let account = self.account
-        let messageId = self.messageId
-        
-        let signal: Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> = account.postbox.transaction { transaction -> (surface: MangoCustomAds.Surface, inputPeer: Api.InputPeer?) in
-            let surface: MangoCustomAds.Surface
-            if let peer = transaction.getPeer(peerId) {
-                switch EnginePeer(peer) {
-                case .channel, .legacyGroup, .community:
-                    surface = .channel
-                default:
-                    surface = .chat
-                }
-            } else {
-                surface = .chat
-            }
-            return (surface, transaction.getPeer(peerId).flatMap(apiInputPeer))
-        }
-        |> mapToSignal { value -> Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> in
-            // 芒果：用自有广告替换 Telegram 内置赞助广告（每 30 分钟最多一次）
-            if let customAd = MangoCustomAds.takeAd(surface: value.surface) {
-                return account.postbox.transaction { transaction -> (interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]) in
+                    guard let customAd = MangoCustomAds.takeAd(surface: surface) else {
+                        return State(interPostInterval: nil, messages: [])
+                    }
                     let cachedMessage = CachedMessage(
                         opaqueId: customAd.opaqueId,
                         messageType: .sponsored,
@@ -525,13 +490,58 @@ private class AdMessagesHistoryContextImpl {
                         maxDisplayDuration: nil
                     )
                     var messages: [Message] = []
-                    if let message = cachedMessage.toMessage(peerId: peerId, transaction: transaction) {
+                    if let message = cachedMessage.toMessage(peerId: adPeerId, transaction: transaction) {
                         messages.append(message)
                     }
-                    return (nil, nil, nil, messages)
-                }
+                    return State(interPostInterval: nil, messages: messages)
+                })
+            } else {
+                self.state.set(CachedState.getCached(postbox: account.postbox, peerId: peerId)
+                |> mapToSignal { cachedState -> Signal<State, NoError> in
+                    if let cachedState = cachedState, cachedState.timestamp >= Int32(Date().timeIntervalSince1970) - 5 * 60 {
+                        return account.postbox.transaction { transaction -> State in
+                            return State(interPostInterval: cachedState.interPostInterval, messages: cachedState.messages.compactMap { message -> Message? in
+                                return message.toMessage(peerId: peerId, transaction: transaction)
+                            })
+                        }
+                    } else {
+                        return .single(State(interPostInterval: nil, messages: []))
+                    }
+                })
             }
-            guard let inputPeer = value.inputPeer else {
+        }
+
+        if !activateManually {
+            self.activate()
+        }
+    }
+    
+    deinit {
+        self.disposable.dispose()
+        self.maskAsSeenDisposables.dispose()
+    }
+    
+    func activate() {
+        if self.isActivated {
+            return
+        }
+        self.isActivated = true
+
+        // 芒果：自有广告已在初始化时给出，这里不再请求官方赞助广告
+        if MangoCustomAds.isEnabled {
+            return
+        }
+        
+        let peerId = self.peerId
+        let accountPeerId = self.account.peerId
+        let account = self.account
+        let messageId = self.messageId
+        
+        let signal: Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> = account.postbox.transaction { transaction -> Api.InputPeer? in
+            return transaction.getPeer(peerId).flatMap(apiInputPeer)
+        }
+        |> mapToSignal { inputPeer -> Signal<(interPostInterval: Int32?, startDelay: Int32?, betweenDelay: Int32?, messages: [Message]), NoError> in
+            guard let inputPeer else {
                 return .single((nil, nil, nil, []))
             }
             var flags: Int32 = 0
